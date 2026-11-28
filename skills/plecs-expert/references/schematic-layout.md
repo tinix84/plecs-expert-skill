@@ -76,7 +76,7 @@ Connection {
 
 1. Load via XML-RPC (`plecs.load`), simulate a short run, read fault string.
 2. Capture the model window to PNG and inspect it. The repository helper `maintainer/shot_window.ps1` uses Win32 `PrintWindow` and requires a visible window.
-3. After a layout-only change, rerun the reference cases and compare numbers. Layout change must give identical results.
+3. After a layout-only change, run `plecs-layout/scripts/compare_netlist.py OLD NEW` (must print `same circuit`), then rerun the reference cases and compare numbers. Layout change must give identical results.
 
 ## Do not destroy the user's layout
 
