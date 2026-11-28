@@ -94,6 +94,20 @@ A rejected report must not be treated as a finished drawing.
 6. **Lint:** run `python scripts/lint_schematic.py model.plecs`. Fix every error. Review geometry and text coverage warnings; unsupported estimates cannot establish controller acceptance.
 7. **Simulate once in PLECS** (XML-RPC `plecs.load`, then `plecs.simulate`, then `plecs.close`). Loading alone does not catch missing wires. The simulation's topology check does, and it names overlapping, unconnected terminals.
 
+## Redraw an existing model
+
+Use this path when a model simulates correctly but its schematic is hard to read, for example after an agent edited the file as text. The old file is the reference.
+
+1. Keep a copy of the old file, or use the committed version (`git show HEAD:model.plecs > old.plecs`).
+2. Simulate the old file once and record the reference numbers.
+3. Change only layout: `Position`, `Direction`, `Flipped`, `LabelPosition`, wire `Points`, and the wire trees and tag pairs that carry the same nets. Apply the zones, rails and conventions on this page. Do not change names, types or parameters.
+4. Run `python scripts/compare_netlist.py old.plecs model.plecs`. It must print `same circuit`. Each other line names a component or a net that changed.
+5. Run the preview and the linter (steps 5 and 6 of the procedure).
+6. Simulate the new file with the same settings. Layout cannot change results, so the reference numbers must agree to solver precision.
+7. Open the model in the PLECS GUI once, or capture its window, before you report the drawing as readable. The linter and the preview estimate the drawing. They do not show it.
+
+`compare_netlist.py` compares components with their parameters and probe signals, electrical nets (junctions, Labels, Ground blocks) and signal nets (Goto/From, driver marked). Tag and Ground blocks are removed from the nets, so a wire may become a tag pair. The keys it ignores are in `LAYOUT_KEYS`. Add a key when a GUI resave changes a view-only key.
+
 ## Drawing conventions
 
 The electrical placer increases automatic row spacing when grounded pins need room for local Ground symbols.
@@ -138,6 +152,7 @@ Block keywords: `Goto`, `From`, `Label` (electrical), `PlecsProbe` (reads a comp
 | `Visibility "1"` used as "local" | `"1"` is global; local is `"2"` |
 | Checking the file by eye only | Run the linter. The drawing looks fine in text and wrong in the GUI. |
 | Stopping at a clean lint | The linter checks geometry, not connectivity. Simulate. |
+| Redrawing a model by text edits with no reference | Compare with the old file: `compare_netlist.py old.plecs new.plecs` |
 
 ## Limits
 
