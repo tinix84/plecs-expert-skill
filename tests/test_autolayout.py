@@ -262,6 +262,21 @@ def test_new_tag_does_not_cover_an_existing_wire():
     assert autolayout._tag_text_clear(sheet, "Goto", "Vdc", (200, 200), "right")
 
 
+def test_tag_wire_exit_stays_out_of_a_displayed_name():
+    # The name of C1 is between C1 and the "vc" tag, on the line of the tag wire.
+    nl = autolayout.Netlist()
+    nl.part("R1", "Resistor", at=(240, 100), direction="right", flipped=True, zone="power")
+    nl.part("C1", "Capacitor", at=(320, 100), direction="up", zone="power")
+    nl.part("Vm", "Voltmeter", at=(540, 100), direction="up", zone="measure")
+    nl.net("vc", "Wire", [("R1", 2), ("C1", 1), ("Vm", 1)], tag="vc")
+
+    sheet, report = nl.layout(zones=["power", "measure"])
+
+    assert report["unrouted"] == []
+    assert report["connectivity"] == []
+    assert [f for f in sheet.lint() if f.severity == "error"] == []
+
+
 @pytest.mark.parametrize("direction", ["up", "right"])
 def test_dense_scope_receivers_route_without_fallback(direction):
     nl = autolayout.Netlist()

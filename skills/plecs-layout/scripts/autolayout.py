@@ -76,6 +76,14 @@ def _tag_text_clear(sheet, kind, tag, at, direction, label="south"):
     return True
 
 
+def _tag_exit_clear(router, kind, at, direction):
+    """Tell if a wire can leave the tag. The router cannot start inside another obstacle."""
+    x, y = geometry.terminal(geometry.shape(kind, at, direction, False, {}), 1, at)
+    dx, dy = (x > at[0]) - (x < at[0]), (y > at[1]) - (y < at[1])
+    return not any(router._blocked_by(router._cell((x + dx * step, y + dy * step)))
+                   for step in range(0, router.margin + 1, router.g))
+
+
 def _routing_obstacles(router, component_text):
     component = pf.parse(component_text).child("Component")
     shape = lint._shape(component)
@@ -548,7 +556,8 @@ class Netlist:
             label = "east" if uy else "south"
             while (any(b[0] - 12 < at[0] < b[2] + 12 and b[1] - 10 < at[1] < b[3] + 10
                        for b in router.boxes.values())
-                   or not _tag_text_clear(sheet, kind, tag, at, tag_dir, label)):
+                   or not _tag_text_clear(sheet, kind, tag, at, tag_dir, label)
+                   or not _tag_exit_clear(router, kind, at, tag_dir)):
                 at = (at[0] + ux * 10, at[1] + uy * 10)
             name = f"{tag}_{part}_{term}"
             if kind == "Label":
@@ -616,7 +625,8 @@ class Netlist:
             label = "east" if uy else "south"
             while (any(b[0] - 12 < at[0] < b[2] + 12 and b[1] - 10 < at[1] < b[3] + 10
                        for b in router.boxes.values())
-                   or not _tag_text_clear(sheet, tag_kind, tag, at, tag_direction, label)):
+                   or not _tag_text_clear(sheet, tag_kind, tag, at, tag_direction, label)
+                   or not _tag_exit_clear(router, tag_kind, at, tag_direction)):
                 at = (at[0] + ux * 10, at[1] + uy * 10)
             name = f"{tag}_{part}_{term}"
             if driver:
