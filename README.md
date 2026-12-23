@@ -39,6 +39,7 @@ skills/            the skills; nothing here is specific to one agent
 .claude-plugin/    Claude Code plugin and marketplace manifests
 tools/             install.py, package.py
 maintainer/        docs-sync tools, PLECS geometry calibration
+docs/              research, design and plan records
 tests/             unit tests; PLECS integration tests run when PLECS is up on localhost:1080
 ```
 

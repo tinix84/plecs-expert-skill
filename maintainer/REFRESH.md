@@ -25,7 +25,7 @@ Updates `<!-- BEGIN VERBATIM TABLE: ... -->` blocks in place. Prose between bloc
 
 ## 3. Re-author flagged prose
 
-For each `DRIFT` line in step 1's report, open the listed file and re-author the surrounding caveman-style prose. Apply `style/caveman.md`.
+For each `DRIFT` line in step 1's report, open the listed file and re-author the surrounding caveman-style prose. Apply `skills/plecs-expert/style/caveman.md`.
 
 For each `ADDED`/`REMOVED` line, update the relevant `skills/plecs-components/references/*.md` to flip its "wrapped via `pyplecs.<class>`" / "not wrapped, see SPICE map" notes.
 
@@ -44,13 +44,14 @@ json.dump(m, open('maintainer/manifest.json','w'), indent=2)
 
 ## 5. Bump version pin
 
-Edit `manifest.json`'s `plecs_version_pinned` if PLECS minor changed.
+Edit `maintainer/manifest.json`'s `plecs_version_pinned` if PLECS minor changed.
 
 ## 6. Verify + commit
 
 ```bash
 ruff check .
-pytest tests/test_plecs_expert.py
+pytest -q
+for d in skills/*/; do agentskills validate "$d"; done
 git add maintainer skills
 git commit -m "chore(skill): refresh plecs-expert against PLECS X.Y"
 ```

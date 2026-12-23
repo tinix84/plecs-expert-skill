@@ -9,7 +9,7 @@ Fragments OK.
 Pattern: `[thing] [action] [reason]. [next step].`
 Code blocks: never modified — kept exactly as authored.
 
-## Banned words (enforced by `tests/test_plecs_expert.py::test_caveman_compliance`)
+## Banned words (check by hand, no test enforces them)
 
 `basically`, `really`, `actually`, `essentially`, `obviously`, `simply`, `just`, `very`, `quite`, `perhaps`, `maybe`.
 
