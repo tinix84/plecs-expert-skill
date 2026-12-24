@@ -281,33 +281,31 @@ def _extractor():
     return extract_geometry
 
 
-def _printed(orientation, base, offset):
-    """An orientation cell as (box, points): the rotated base, printed `offset` px off in y.
-    The box reaches from the centre to the terminal, as for a port marker at the outline."""
+def _printed(orientation, terminals):
+    """An orientation cell as (box, points), from (x, y, kind) terminals given in 'right/off'.
+    The box reaches from the centre to the terminals, as for port markers at the outline."""
     direction, flip = orientation.split("/")
-    x, y = _rotated(base, direction, flip == "on")
-    y += offset
-    return [min(x, 0), min(y, 0), max(x, 0), max(y, 0)], [(x, y, "sig")]
+    points = [(*_rotated((x, y), direction, flip == "on"), kind) for x, y, kind in terminals]
+    xs, ys = [0, *(p[0] for p in points)], [0, *(p[1] for p in points)]
+    return [min(xs), min(ys), max(xs), max(ys)], points
 
 
 def test_extractor_rounds_a_rigid_block_the_same_in_every_orientation():
-    # At 3.5 px from the centre, a 1.3 px print offset crosses the 2.5 px rounding limit
-    # in the orientations where the terminal lies above the centre or below it.
-    printed = {o: _printed(o, (-3.5, 0), 1.3) for o in ORIENTATIONS}
+    # Only right/off prints the first terminal below the 12.5 px rounding limit. It is 2.6 px off
+    # the others, which is the largest difference in the real print. The terminals have no mirror
+    # symmetry, and their order differs, so they must be turned back and matched by position.
+    printed = {o: _printed(o, [(-5, 5, "sig"), (-5, -13, "elec")]) for o in ORIENTATIONS}
+    printed["right/off"] = _printed("right/off", [(-5, -10.4, "elec"), (-5, 5, "sig")])
 
     settled = _extractor().snap_orientations(printed)
 
-    for orientation, (box, points) in settled.items():
-        direction, flip = orientation.split("/")
-        x, y = _rotated((-5, 0), direction, flip == "on")
-        assert [p[:2] for p in points] == [(x, y)], orientation
-        assert box[0] <= x <= box[2] and box[1] <= y <= box[3], orientation
+    for orientation in ORIENTATIONS:
+        assert settled[orientation] == _printed(orientation, [(-5, -15, "elec"), (-5, 5, "sig")]), orientation
 
 
 def test_extractor_keeps_the_measured_points_of_a_block_that_does_not_rotate_rigidly():
-    printed = {o: _printed(o, (-25 if o[0] in "rl" else -15, 0), 0) for o in ORIENTATIONS}
+    # When the block is upright, its terminal is one grid step closer to the centre.
+    def cells(level, upright, y):
+        return {o: _printed(o, [(level if o[0] in "rl" else upright, y, "sig")]) for o in ORIENTATIONS}
 
-    settled = _extractor().snap_orientations(printed)
-
-    assert settled["right/off"][1][0][:2] == (-25, 0)
-    assert settled["down/off"][1][0][:2] == (0, -15)
+    assert _extractor().snap_orientations(cells(-19.6, -15.4, 4.7)) == cells(-20, -15, 5)

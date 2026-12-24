@@ -224,8 +224,8 @@ def _rigid_mean(sets):
 def snap_orientations(printed):
     """Snap the unrounded (box, points) of each orientation of one block to the grid.
 
-    The print is up to about 1 px off, so a position near a rounding limit can snap to
-    different grid lines in different orientations. If a block rotates rigidly, take the mean
+    The same position can differ by up to 2.6 px between the orientations of the print, so near a
+    rounding limit it can snap to different grid lines. If a block rotates rigidly, take the mean
     over its orientations, snap that once and rotate it out again. A block that does not
     rotate rigidly keeps its own measured position in each orientation."""
     points = _rigid_mean([[_turn_back(p[:2], o) for p in pts] for o, (_, pts) in printed.items()])
