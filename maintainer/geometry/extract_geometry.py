@@ -11,7 +11,8 @@ Method:
   2. In each orientation cell (nothing connected), take the symbol box from all
      drawings, electrical terminals from the small circles PLECS draws on open
      terminals, and signal terminals from the outer end of the green port markers.
-     Remove the constant print offset and snap to the 5 px grid.
+     Remove the constant print offset and snap to the 5 px grid. If the block rotates
+     rigidly, snap the mean over its orientations, so that they all agree.
   3. In each numbering cell (one terminal wired), the wire ends at that terminal;
      this names the terminals of the 'right / not flipped' orientation.
   4. For the other orientations, pick the rotation/flip mapping that best carries
@@ -30,6 +31,7 @@ from pathlib import Path
 import pymupdf
 
 GRID = 5
+RIGID_SPREAD = 4           # orientations of a rigid block agree within 2.6 px, others differ by 5 or more
 WINDOW = (65, 75)          # half-size of a cell's window, schematic px
 MARKER_MAX = 10            # terminal circles and port markers are smaller than this
 GREEN = (0.0, 0.698, 0.0)  # PLECS signal port colour in print
@@ -198,6 +200,50 @@ def convention(orientation):
     return ((ROTATION[direction] + (2 if flipped else 0)) % 4, flipped)
 
 
+def _turn_back(p, orientation):
+    """Carry a point measured in an orientation back into 'right/off'."""
+    rot, flip = convention(orientation)
+    x, y = TRANSFORMS[((4 - rot) % 4, False)](p)
+    return (x, -y) if flip else (x, y)
+
+
+def _rigid_mean(sets):
+    """Mean of matching points over the orientations, or None if the orientations disagree."""
+    if len({len(s) for s in sets}) != 1:
+        return None
+    means = []
+    for p in sets[0]:
+        same = [min(s, key=lambda q: (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) for s in sets]
+        xs, ys = zip(*same)
+        if max(max(xs) - min(xs), max(ys) - min(ys)) > RIGID_SPREAD:
+            return None
+        means.append((snap(statistics.mean(xs)), snap(statistics.mean(ys))))
+    return means
+
+
+def snap_orientations(printed):
+    """Snap the unrounded (box, points) of each orientation of one block to the grid.
+
+    The print is up to about 1 px off, so a position near a rounding limit can snap to
+    different grid lines in different orientations. If a block rotates rigidly, take the mean
+    over its orientations, snap that once and rotate it out again. A block that does not
+    rotate rigidly keeps its own measured position in each orientation."""
+    points = _rigid_mean([[_turn_back(p[:2], o) for p in pts] for o, (_, pts) in printed.items()])
+    kinds = [k for _, _, k in next(iter(printed.values()))[1]] if printed else []
+    out = {}
+    for o, (box, pts) in printed.items():
+        box = [snap(v) for v in box]
+        if points:
+            pts = [(*TRANSFORMS[convention(o)](p), k) for p, k in zip(points, kinds)]
+            # the outer end of a port marker can be the edge of the box: keep the terminals in it
+            box = [min(box[0], *(p[0] for p in pts)), min(box[1], *(p[1] for p in pts)),
+                   max(box[2], *(p[0] for p in pts)), max(box[3], *(p[1] for p in pts))]
+        else:
+            pts = [(snap(x), snap(y), k) for x, y, k in pts]
+        out[o] = (box, pts)
+    return out
+
+
 def map_terminals(named, measured, orientation):
     """Carry the named base terminals into an orientation and match them to measured points."""
     key = convention(orientation)
@@ -259,10 +305,10 @@ def main(argv=None):
             if not allr:
                 problems.append(f"{kind}/{variant} {o}: nothing drawn")
                 continue
-            box = [snap(min(r[0] for r in allr)), snap(min(r[1] for r in allr)),
-                   snap(max(r[2] for r in allr)), snap(max(r[3] for r in allr))]
-            pts = [(snap(x), snap(y), k) for x, y, k in terminal_points(circles, ports, body)]
-            measured[o] = (box, pts)
+            box = [min(r[0] for r in allr), min(r[1] for r in allr),
+                   max(r[2] for r in allr), max(r[3] for r in allr)]
+            measured[o] = (box, terminal_points(circles, ports, body))
+        measured = snap_orientations(measured)
         base = measured.get("right/off")
         if not base:
             problems.append(f"{kind}/{variant}: no right/off cell")

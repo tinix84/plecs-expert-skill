@@ -222,3 +222,92 @@ def test_three_input_mux_has_four_distinct_measured_terminals():
     assert shape.measured
     assert shape.terminals == {"1": (10, 0), "2": (-5, -10),
                                "3": (-5, 0), "4": (-5, 10)}
+
+
+ORIENTATIONS = [f"{d}/{f}" for d in ("right", "down", "left", "up") for f in ("off", "on")]
+
+
+def _rotated(point, direction, flipped):
+    """Carry a right/off offset into another orientation, as PLECS does."""
+    x, y = point
+    quarter_turns = {"right": 0, "down": 1, "left": 2, "up": 3}[direction]
+    if flipped:
+        y = -y
+        quarter_turns += 2
+    for _ in range(quarter_turns % 4):
+        x, y = -y, x
+    return x, y
+
+
+@pytest.mark.parametrize("flipped", [False, True])
+@pytest.mark.parametrize("direction", ["right", "down", "left", "up"])
+@pytest.mark.parametrize("width", [2, 3, 4])
+@pytest.mark.parametrize("kind", ["SignalMux", "SignalDemux"])
+def test_mux_and_demux_rotate_rigidly_in_every_orientation(kind, width, direction, flipped):
+    # Terminal 1 is the bus side. The others are 10 px apart, centred on the block.
+    base = {"1": (10, 0)}
+    base.update({str(i + 2): (-5, 10 * i - 5 * (width - 1)) for i in range(width)})
+    corners = [_rotated(c, direction, flipped) for c in ((-5, -5 * width), (10, 5 * width))]
+    xs, ys = zip(*corners)
+
+    shape = geometry.shape(kind, (0, 0), direction, flipped, {"Width": str(width)})
+
+    assert shape.measured
+    assert shape.terminals == {n: _rotated(p, direction, flipped) for n, p in base.items()}
+    assert shape.box == (min(xs), min(ys), max(xs), max(ys))
+
+
+@pytest.mark.parametrize("orientation", ORIENTATIONS)
+@pytest.mark.parametrize(
+    ("kind", "params", "inputs"),
+    [("Product", {"Inputs": "2"}, ("2", "3")), ("Scope", {"@Axes": "2"}, ("1", "2"))],
+)
+def test_two_input_product_and_scope_inputs_are_20_px_from_the_centre(kind, params, inputs, orientation):
+    # Measured in the PLECS 4.9 window: the same distance as the inputs of a two-input Sum.
+    direction, flip = orientation.split("/")
+
+    shape = geometry.shape(kind, (0, 0), direction, flip == "on", params)
+
+    expected = [_rotated(p, direction, flip == "on") for p in ((5, -20), (-5, -20))]
+    assert [shape.terminals[n] for n in inputs] == expected
+    assert all(shape.box[0] <= x <= shape.box[2] and shape.box[1] <= y <= shape.box[3]
+               for x, y in expected)
+
+
+def _extractor():
+    pytest.importorskip("pymupdf", reason="maintainer dependency of the extractor")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "maintainer/geometry"))
+    import extract_geometry
+    return extract_geometry
+
+
+def _printed(orientation, base, offset):
+    """An orientation cell as (box, points): the rotated base, printed `offset` px off in y.
+    The box reaches from the centre to the terminal, as for a port marker at the outline."""
+    direction, flip = orientation.split("/")
+    x, y = _rotated(base, direction, flip == "on")
+    y += offset
+    return [min(x, 0), min(y, 0), max(x, 0), max(y, 0)], [(x, y, "sig")]
+
+
+def test_extractor_rounds_a_rigid_block_the_same_in_every_orientation():
+    # At 3.5 px from the centre, a 1.3 px print offset crosses the 2.5 px rounding limit
+    # in the orientations where the terminal lies above the centre or below it.
+    printed = {o: _printed(o, (-3.5, 0), 1.3) for o in ORIENTATIONS}
+
+    settled = _extractor().snap_orientations(printed)
+
+    for orientation, (box, points) in settled.items():
+        direction, flip = orientation.split("/")
+        x, y = _rotated((-5, 0), direction, flip == "on")
+        assert [p[:2] for p in points] == [(x, y)], orientation
+        assert box[0] <= x <= box[2] and box[1] <= y <= box[3], orientation
+
+
+def test_extractor_keeps_the_measured_points_of_a_block_that_does_not_rotate_rigidly():
+    printed = {o: _printed(o, (-25 if o[0] in "rl" else -15, 0), 0) for o in ORIENTATIONS}
+
+    settled = _extractor().snap_orientations(printed)
+
+    assert settled["right/off"][1][0][:2] == (-25, 0)
+    assert settled["down/off"][1][0][:2] == (0, -15)
