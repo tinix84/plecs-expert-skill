@@ -142,4 +142,4 @@ _Source: https://docs.plexim.com/plecs/latest/scripting/_
   - Grid that is a fraction of Tsw (Tsw/20) locks to the carrier: averages of chopped currents jump whenever a switching edge passes a sample instant.
   - Chopped quantities (switch / DC-side currents) are worst: one sample flips by the full current. Use >= 50 samples per Tsw, or a grid that is not a fraction of Tsw, or average per switching period inside the model.
   - Comparing with an old export: same input profile, same time instants, same filter. The old export carries the same artefact with an unknown carrier phase; compare on a fine grid (e.g. 8 sub-phases per original sample) before calling a difference real.
-- Visual check of a loaded model: capture the model window with Win32 `PrintWindow` (`tools/shot_window.ps1`). `plecs.load` opens the window in PLECS Standalone.
+- Visual check of a loaded model: capture the model window with Win32 `PrintWindow` (repository helper `maintainer/shot_window.ps1`). `plecs.load` opens the window in PLECS Standalone.
