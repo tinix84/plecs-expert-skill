@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Read symbol boxes and terminal positions from the printed calibration sheet.
+"""Read symbol boxes and terminal positions from a printed calibration sheet.
 
     python extract_geometry.py build/calibration.pdf build/calibration_index.json \
         --out ../../skills/plecs-layout/scripts/geometry.json --plecs-version 4.9
 
+Use --base to add the blocks of the detail sheet to the table of the full sheet.
 Needs PyMuPDF (maintainer tool only; the skills themselves use the standard library).
 
 Method:
@@ -34,30 +35,31 @@ GRID = 5
 RIGID_SPREAD = 4           # orientations of a rigid block agree within 2.6 px, others differ by 5 or more
 WINDOW = (65, 75)          # half-size of a cell's window, schematic px
 MARKER_MAX = 10            # terminal circles and port markers are smaller than this
+DOT_MAX = 4                # the dot next to terminal 1 of some blocks is smaller than this
 GREEN = (0.0, 0.698, 0.0)  # PLECS signal port colour in print
-# Blocks whose print cannot be read reliably; the tools fall back to the approximate model.
-UNMEASURED = {
-    "ThreePhaseMeter": "13 port markers for 9 terminals and auto-routed wires over its own ports",
-    "ToFile": "input marker not found in print",
-    "SignalSwitch": "green switch contacts touch the port arrows; 4 markers for 3 terminals",
-}
+INTERNAL_PORTS = {"SignalMux", "SignalDemux"}  # the input arrows can lie inside the narrow bar
+# Blocks with markers so close together that only the larger scale of the detail sheet shows them.
+DETAIL_ONLY = {"ThreePhaseMeter", "SignalSwitch"}
+BLACK_PORTS = {"ToFile"}                       # the port arrow is black, not green
 
 
 def near(a, b, tol=0.02):
     return all(abs(x - y) < tol for x, y in zip(a, b))
 
 
-def find_fiducials(drawings, fids):
-    """PDF positions of the fiducial corners: top-left and bottom-right U-shaped wires."""
+def find_fiducials(drawings, corners):
+    """PDF positions of the two fiducial corners, at any print scale.
+
+    Each fiducial is a U-shaped wire. Its corner is the left end of its top edge, a horizontal
+    line of 60 px. The two edges are nearest to the top left and the bottom right of the print."""
     rects = [d["rect"] for d in drawings]
-    tl = min(rects, key=lambda r: r.x0 + r.y0)
-    br = max(rects, key=lambda r: r.x1 + r.y1)
-    # the corner is the top-left of the U's top edge; for the bottom-right U it is the
-    # left end of its top edge, which is the drawing just above-left of the extreme one
-    top_edges = [r for r in rects if r.height < 0.2 and r.width > 3]
-    tl_edge = min(top_edges, key=lambda r: abs(r.x0 - tl.x0) + abs(r.y0 - tl.y0))
-    br_edge = min(top_edges, key=lambda r: abs(r.x1 - br.x1) + abs(r.y0 - (br.y1 - 5.6)))
-    return (tl_edge.x0, tl_edge.y0), (br_edge.x0, br_edge.y0)
+    (mx0, _), (mx1, _) = corners
+    # the print reaches from about 50 px left of the first corner to 90 px right of the second
+    scale = (max(r.x1 for r in rects) - min(r.x0 for r in rects)) / (mx1 - mx0 + 140)
+    edges = [r for r in rects if r.height < 3 * scale and 50 * scale < r.width < 70 * scale]
+    first = min(edges, key=lambda r: r.x0 + r.y0)
+    last = max(edges, key=lambda r: r.x1 + r.y1)
+    return (first.x0, first.y0), (last.x0, last.y0)
 
 
 class Frame:
@@ -80,10 +82,14 @@ def snap(v):
     return GRID * round(v / GRID)
 
 
-def cell_items(drawings, frame, pos, exclude=()):
+def place(drawings, frame):
+    """Pair each drawing with its box in schematic coordinates."""
+    return [(d, frame.rect(d["rect"])) for d in drawings]
+
+
+def cell_items(placed, pos, exclude=()):
     out = []
-    for d in drawings:
-        x0, y0, x1, y1 = frame.rect(d["rect"])
+    for d, (x0, y0, x1, y1) in placed:
         cx, cy = (x0 + x1) / 2 - pos[0], (y0 + y1) / 2 - pos[1]
         if abs(cx) > WINDOW[0] or abs(cy) > WINDOW[1]:
             continue
@@ -106,17 +112,27 @@ def _merge(rects, gap=6):
     return out
 
 
-def classify(items, symbol_box=None, internal_ports=False):
-    """Split a cell's drawings into symbol parts, terminal circles, and signal port markers.
+def extent(rects):
+    """Box around all rects, or None if there are none."""
+    if not rects:
+        return None
+    return (min(r[0] for r in rects), min(r[1] for r in rects),
+            max(r[2] for r in rects), max(r[3] for r in rects))
+
+
+def classify(items, symbol_box=None, internal_ports=False, black_ports=False):
+    """Split a cell's drawings into symbol parts, terminal circles, signal port markers, and
+    the outline that separates the port markers from the symbol parts.
 
     symbol_box: outline to test port markers against; pass the unconnected cell's box for a
     numbering cell, whose wire would otherwise enlarge the outline."""
-    body, circles, ports = [], [], []
+    body, outline, circles, ports = [], [], [], []
     for d, r in items:
         w, h = r[2] - r[0], r[3] - r[1]
         kinds = {i[0] for i in d["items"]}
         fill = d.get("fill")
-        if fill and near(fill, GREEN) and max(w, h) < MARKER_MAX:
+        green = bool(fill) and near(fill, GREEN)
+        if (green or black_ports) and max(w, h) < MARKER_MAX:
             ports.append(r)
         elif "c" in kinds and max(w, h) < MARKER_MAX and fill and near(fill, (1, 1, 1)):
             circles.append(r)   # open electrical terminal: PLECS prints a small white disc
@@ -124,19 +140,20 @@ def classify(items, symbol_box=None, internal_ports=False):
             continue            # the disc's black outline, sometimes fused with the lead line
         else:
             body.append(r)
+            # green graphics and the dot next to terminal 1 can reach as far as the port markers
+            if not green and max(w, h) >= DOT_MAX:
+                outline.append(r)
     # A port marker sticks out past the symbol outline; green strokes inside it are symbol
     # graphics (for example the contacts of a Signal Switch).
-    if symbol_box is None and body:
-        symbol_box = (min(r[0] for r in body), min(r[1] for r in body),
-                      max(r[2] for r in body), max(r[3] for r in body))
-    # Mux/Demux input arrows can lie inside the narrow bar. They are still ports.
+    if symbol_box is None:
+        symbol_box = extent(outline or body)
     if symbol_box and not internal_ports:
         x0, y0, x1, y1 = symbol_box
         outside = [r for r in ports if r[0] < x0 - 0.5 or r[2] > x1 + 0.5 or r[1] < y0 - 0.5 or r[3] > y1 + 0.5]
         body += [r for r in ports if r not in outside]
         ports = outside
     # port arrows of neighbouring terminals sit 10 px apart; the two halves of one arrow touch
-    return body, _merge(circles, gap=1), _merge(ports, gap=0.5)
+    return body, _merge(circles, gap=1), _merge(ports, gap=0.5), symbol_box
 
 
 def marker_keys(circles, ports):
@@ -263,13 +280,20 @@ def main(argv=None):
     ap.add_argument("index", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--plecs-version", required=True)
+    ap.add_argument("--base", type=Path, help="table to update; blocks that are not on the sheet stay the same")
     args = ap.parse_args(argv)
+
+    base_table = {"plecs_version": args.plecs_version, "blocks": {}}
+    if args.base:
+        base_table = json.loads(args.base.read_text(encoding="utf-8"))
+        if base_table["plecs_version"] != args.plecs_version:
+            ap.error(f"{args.base} is for PLECS {base_table['plecs_version']}, not {args.plecs_version}")
 
     page = pymupdf.open(args.pdf)[0]
     drawings = page.get_drawings()
     idx = json.loads(args.index.read_text(encoding="utf-8"))
     f0, f1 = idx["fiducials"]
-    p0, p1 = find_fiducials(drawings, idx["fiducials"])
+    p0, p1 = find_fiducials(drawings, [f0["corner"], f1["corner"]])
     frame = Frame(p0, p1, f0["corner"], f1["corner"])
 
     groups = defaultdict(lambda: {"orient": {}, "numbered": {}})
@@ -282,9 +306,10 @@ def main(argv=None):
 
     # print offset: median distance of terminal circles from the grid
     res_x, res_y = [], []
+    placed = place(drawings, frame)
     for g in groups.values():
         for c in g["orient"].values():
-            _, circles, _ = classify(cell_items(drawings, frame, c["position"]))
+            _, circles, _, _ = classify(cell_items(placed, c["position"]))
             for r in circles:
                 cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
                 res_x.append(cx - snap(cx))
@@ -292,15 +317,17 @@ def main(argv=None):
     frame.bias = (statistics.median(res_x), statistics.median(res_y)) if res_x else (0.0, 0.0)
     print(f"scale {frame.sx:.5f} x {frame.sy:.5f} pt/px, print offset {frame.bias[0]:+.2f}, {frame.bias[1]:+.2f} px")
 
-    table, problems, notes = {}, [], []
+    placed = place(drawings, frame)
+
+    table, problems, notes = base_table["blocks"], [], []
     for (kind, variant), g in sorted(groups.items()):
-        if kind in UNMEASURED:
-            notes.append(f"{kind}: left unmeasured ({UNMEASURED[kind]})")
+        if kind in DETAIL_ONLY and not idx.get("detail"):
+            notes.append(f"{kind}: not read here, use the detail sheet")
             continue
+        ports_as = {"internal_ports": kind in INTERNAL_PORTS, "black_ports": kind in BLACK_PORTS}
         measured = {}
         for o, c in g["orient"].items():
-            body, circles, ports = classify(cell_items(drawings, frame, c["position"]),
-                                            internal_ports=kind in {"SignalMux", "SignalDemux"})
+            body, circles, ports, _ = classify(cell_items(placed, c["position"]), **ports_as)
             allr = body + circles + ports
             if not allr:
                 problems.append(f"{kind}/{variant} {o}: nothing drawn")
@@ -315,17 +342,13 @@ def main(argv=None):
             continue
         named = {}
         bc = g["orient"]["right/off"]
-        bbody, bcirc, bport = classify(cell_items(drawings, frame, bc["position"]),
-                                     internal_ports=kind in {"SignalMux", "SignalDemux"})
-        bbox = (min(r[0] for r in bbody), min(r[1] for r in bbody),
-                max(r[2] for r in bbody), max(r[3] for r in bbody)) if bbody else None
+        bbody, bcirc, bport, bbox = classify(cell_items(placed, bc["position"]), **ports_as)
         base_markers = marker_keys(bcirc, bport)
         base_pts = terminal_points(bcirc, bport, bbody)
         for num, c in sorted(g["numbered"].items()):
-            items = cell_items(drawings, frame, c["position"],
+            items = cell_items(placed, c["position"],
                                exclude=[tuple(c["numbered"]["partner_position"])])
-            _, ncirc, nport = classify(items, bbox,
-                                      internal_ports=kind in {"SignalMux", "SignalDemux"})
+            _, ncirc, nport, _ = classify(items, bbox, **ports_as)
             now = marker_keys(ncirc, nport)
             # a connected terminal loses its open-terminal disc, or (signal ports) its arrow changes
             # shape; disc sizes vary with print quantisation, so only port sizes are compared

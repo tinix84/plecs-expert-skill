@@ -309,3 +309,67 @@ def test_extractor_keeps_the_measured_points_of_a_block_that_does_not_rotate_rig
         return {o: _printed(o, [(level if o[0] in "rl" else upright, y, "sig")]) for o in ORIENTATIONS}
 
     assert _extractor().snap_orientations(cells(-19.6, -15.4, 4.7)) == cells(-20, -15, 5)
+
+
+GREEN, BLACK, WHITE = (0.0, 0.698, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)
+FRAME = (-15, -15, 15, 15)
+
+
+def _drawing(box, fill=BLACK, ops="llll"):
+    """A printed path as the extractor sees it: its PyMuPDF record and its box."""
+    return {"fill": fill, "items": [(op,) for op in ops]}, box
+
+
+def test_extractor_does_not_let_the_first_terminal_dot_enlarge_the_outline():
+    # At a small print scale the round dot next to terminal 1 has straight lines only. It lies
+    # outside the port arrows, so as a part of the outline it would hide them.
+    arrow = (1, -19, 10, -14)
+    items = [_drawing(FRAME), _drawing((8, -21, 11, -18), ops="lllll"), _drawing(arrow, GREEN)]
+
+    assert _extractor().classify(items)[2] == [arrow]
+
+
+def test_extractor_does_not_let_green_symbol_graphics_enlarge_the_outline():
+    # The green waveform of a Triangle Generator reaches to the tip of the output arrow.
+    arrow = (14, -3, 19, 3)
+    items = [_drawing(FRAME), _drawing((-12, -10, 19, 10), GREEN), _drawing(arrow, GREEN)]
+
+    assert _extractor().classify(items)[2] == [arrow]
+
+
+def test_extractor_reads_signal_switch_contacts_as_graphics_and_arrows_as_ports():
+    contacts = [(9, 0, 15, 2), (-15, -5, -10, -3)]
+    arrows = [(14, -3, 19, 3), (-19, -9, -14, -2), (-19, 2, -14, 9), (-3, -19, 4, -14)]
+    items = [_drawing(FRAME), *(_drawing(r, GREEN) for r in contacts + arrows)]
+
+    body, _, ports, _ = _extractor().classify(items)
+
+    assert ports == arrows
+    assert body == [FRAME, *contacts]
+
+
+def test_extractor_reads_the_black_input_arrow_of_a_to_file_block():
+    arrow = (-24, -3, -19, 4)
+    items = [_drawing((-20, -10, 20, 10)), _drawing(arrow)]
+
+    assert _extractor().classify(items)[2] == []
+    assert _extractor().classify(items, black_ports=True)[2] == [arrow]
+
+
+@pytest.mark.parametrize("scale", [0.07, 0.28])
+def test_extractor_finds_the_fiducial_corners_at_any_print_scale(scale):
+    pymupdf = pytest.importorskip("pymupdf", reason="maintainer dependency of the extractor")
+
+    def line(x0, y0, x1, y1):
+        return {"rect": pymupdf.Rect(*(v * scale for v in (x0, y0, x1, y1)))}
+
+    corners = [(100, 100), (2100, 2600)]
+    drawings = [line(1000, 1000, 1060, 1001)]   # a 60 px wire in a cell must not be taken
+    for x, y in corners:
+        drawings += [line(x, y, x + 60, y + 1), line(x, y, x + 1, y + 40),
+                     line(x - 50, y + 90, x - 30, y + 91), line(x + 70, y + 90, x + 90, y + 91)]
+
+    found = _extractor().find_fiducials(drawings, corners)
+
+    for point, corner in zip(found, corners):
+        assert point == pytest.approx([v * scale for v in corner], abs=1e-3)
