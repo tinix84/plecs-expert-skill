@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Scrape factual tables from PLECS docs into references/*.md.
+"""Report PLECS docs tables that changed since the last review.
 
 Reads URLs from manifest.json. For each URL:
   1. Fetches HTML (httpx).
-  2. Extracts <table> elements (BeautifulSoup).
-  3. Renders each as a Markdown table.
-  4. Writes/updates the verbatim sections of the corresponding references/*.md
-     file, preserving any prose between BEGIN/END markers.
+  2. Extracts <table> and <dl> elements (BeautifulSoup) and renders them as Markdown.
+  3. Compares the hash of each table with the hash in manifest.json.
 
-Per-section markers are HTML comments:
-  <!-- BEGIN VERBATIM TABLE: <slug> -->
+The script never writes or prints a description from docs.plexim.com, because
+that text belongs to Plexim (docs/adr/ADR-0005). It names the table and the rows
+that are new or gone. A person or an agent then writes the cells in own words.
+
+Tables in references/*.md sit between HTML comments:
+  <!-- BEGIN TABLE: <slug> -->
   ...table markdown...
-  <!-- END VERBATIM TABLE: <slug> -->
+  <!-- END TABLE: <slug> -->
 
-Prose between marker pairs is left untouched. Hashes are written to
-manifest.json so check_drift.py can detect upstream changes.
+After the cells of a table are updated, `--accept <slug>` stores its new hash.
+Exit code: 0 if no table changed, 1 otherwise.
 """
 from __future__ import annotations
 
@@ -24,16 +26,16 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import httpx
-from bs4 import BeautifulSoup, Tag
+if TYPE_CHECKING:
+    from bs4 import Tag
 
 MAINTAINER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = MAINTAINER_DIR.parent
 MANIFEST_PATH = MAINTAINER_DIR / "manifest.json"
 
-BEGIN_RE = re.compile(r"<!--\s*BEGIN VERBATIM TABLE:\s*(?P<slug>[^\s-]+)\s*-->")
-END_RE = re.compile(r"<!--\s*END VERBATIM TABLE:\s*(?P<slug>[^\s-]+)\s*-->")
+CELL_RE = re.compile(r"(?<!\\)\|")
 
 
 def slugify(url: str) -> str:
@@ -86,6 +88,8 @@ def dl_to_markdown(dl: Tag, header: tuple[str, str] = ("Name", "Description")) -
 
 
 def fetch(url: str) -> str:
+    import httpx
+
     resp = httpx.get(url, timeout=30, follow_redirects=True)
     resp.raise_for_status()
     return resp.text
@@ -110,6 +114,8 @@ def extract_tables(html: str, url: str) -> dict[str, str]:
         listings (used on every component page and on solver pages).
     Both are rendered to Markdown tables.
     """
+    from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(html, "html.parser")
     base_slug = slugify(url)
     out: dict[str, str] = {}
@@ -148,62 +154,69 @@ def extract_tables(html: str, url: str) -> dict[str, str]:
     return out
 
 
-def replace_section(text: str, slug: str, body: str) -> str:
-    begin = f"<!-- BEGIN VERBATIM TABLE: {slug} -->"
-    end = f"<!-- END VERBATIM TABLE: {slug} -->"
-    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
-    block = f"{begin}\n\n{body}\n\n{end}"
-    if pattern.search(text):
-        return pattern.sub(block, text)
-    sep = "\n\n" if text and not text.endswith("\n") else "\n"
-    return text + sep + block + "\n"
+def row_names(table_md: str) -> list[str]:
+    """Return the first cell of each body row of a Markdown table."""
+    rows = [line for line in table_md.splitlines() if line.startswith("|")]
+    return [CELL_RE.split(row)[1].strip() for row in rows[2:]]
 
 
-def update_file(target: Path, sections: dict[str, str], source_url: str) -> dict[str, str]:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    text = target.read_text(encoding="utf-8") if target.exists() else f"# {target.stem}\n"
-    hashes: dict[str, str] = {}
-    for slug, body in sections.items():
-        marked = f"{body}\n\n_Source: {source_url}_"
-        text = replace_section(text, slug, marked)
-        hashes[slug] = hashlib.sha256(body.encode("utf-8")).hexdigest()
-    target.write_text(text, encoding="utf-8")
-    return hashes
+def local_table(text: str, slug: str) -> str:
+    begin, end = f"<!-- BEGIN TABLE: {slug} -->", f"<!-- END TABLE: {slug} -->"
+    return text.partition(begin)[2].partition(end)[0]
+
+
+def docs_drift(manifest: dict, accept: frozenset[str] = frozenset()) -> list[str]:
+    """Return one Markdown line per changed table. Store the hashes of `accept` slugs."""
+    issues: list[str] = []
+    for rel_file, entry in manifest["files"].items():
+        stored = entry.setdefault("table_section_hashes", {})
+        text = (REPO_ROOT / rel_file).read_text(encoding="utf-8")
+        seen: set[str] = set()
+        complete = True
+        for url in entry["source_urls"]:
+            try:
+                tables = extract_tables(fetch(url), url)
+            except Exception as exc:
+                issues.append(f"- FETCH FAILED `{rel_file}` ← {url}: {exc}")
+                complete = False
+                continue
+            for slug, body in tables.items():
+                seen.add(slug)
+                digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                if slug in accept:
+                    stored[slug] = digest
+                if stored.get(slug) == digest:
+                    continue
+                kind = "CHANGED" if slug in stored else "NEW"
+                issues.append(f"- {kind} `{rel_file}` table `{slug}` (source: {url})")
+                block = local_table(text, slug)
+                if kind == "CHANGED" and block:
+                    old, new = row_names(block), row_names(body)
+                    issues += [f"  - row added: `{n}`" for n in new if n not in old]
+                    issues += [f"  - row removed: `{n}`" for n in old if n not in new]
+        if complete:
+            for slug in sorted(set(stored) - seen):
+                if slug in accept:
+                    del stored[slug]
+                else:
+                    issues.append(f"- GONE `{rel_file}` table `{slug}`")
+    return issues
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run", action="store_true")
+    parser = argparse.ArgumentParser(description="Report PLECS docs tables that changed.")
+    parser.add_argument(
+        "--accept", nargs="+", default=[], metavar="SLUG",
+        help="store the present source hash of these tables, after their cells are updated",
+    )
     args = parser.parse_args(argv)
 
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    failures: list[str] = []
-    for rel_file, entry in manifest["files"].items():
-        target = REPO_ROOT / rel_file
-        all_hashes: dict[str, str] = {}
-        for url in entry["source_urls"]:
-            try:
-                html = fetch(url)
-            except Exception as exc:
-                failures.append(f"FETCH {url}: {exc}")
-                continue
-            sections = extract_tables(html, url)
-            if not sections:
-                failures.append(f"NO TABLES {url}")
-                continue
-            if args.dry_run:
-                print(f"[dry-run] {rel_file} <- {len(sections)} tables from {url}")
-                continue
-            new_hashes = update_file(target, sections, url)
-            all_hashes.update(new_hashes)
-        if not args.dry_run:
-            entry["table_section_hashes"] = all_hashes
-    if not args.dry_run:
-        MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    if failures:
-        print("\n".join(failures), file=sys.stderr)
-        return 1
-    return 0
+    issues = docs_drift(manifest, frozenset(args.accept))
+    if args.accept:
+        MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print("\n".join(issues) if issues else "no docs drift")
+    return 1 if issues else 0
 
 
 if __name__ == "__main__":

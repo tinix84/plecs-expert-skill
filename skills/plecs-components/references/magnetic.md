@@ -8,27 +8,27 @@ Wrapped in pyplecs: no.
 
 SPICE map: n/a (no SPICE equivalent).
 
-<!-- BEGIN VERBATIM TABLE: magneticpermeance-parameters -->
+<!-- BEGIN TABLE: magneticpermeance-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Permeance | Magnetic permeance of the flux path, in webers per ampere-turn \((\mathrm{Wb/A})\) . |
-| Initial MMF | Magneto-motive force at simulation start, in ampere-turns \((\mathrm{A})\) . |
+| Permeance | Permeance of the path, in Wb/A (weber per ampere-turn). |
+| Initial MMF | MMF at the start time, in A (ampere-turns). |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/magneticpermeance/_
 
-<!-- END VERBATIM TABLE: magneticpermeance-parameters -->
+<!-- END TABLE: magneticpermeance-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: magneticpermeance-probes -->
+<!-- BEGIN TABLE: magneticpermeance-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| MMF | The magneto-motive force measured from the marked to the unmarked terminal, in ampere-turns \((\mathrm{A})\) . |
-| Flux | The magnetic flux flowing through the component, in webers \((\mathrm{Wb})\) . A flux entering at the marked terminal is counted as positive. |
+| MMF | MMF, marked terminal minus unmarked terminal, in A (ampere-turns). |
+| Flux | Flux through the block, in Wb. Positive when it enters at the marked terminal. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/magneticpermeance/_
 
-<!-- END VERBATIM TABLE: magneticpermeance-probes -->
+<!-- END TABLE: magneticpermeance-probes -->
 
 ### Notes
 - Permeance P = 1/Reluctance. Units Wb/A. Larger P = easier flux flow.
@@ -42,25 +42,25 @@ Wrapped in pyplecs: no.
 
 SPICE map: n/a (no SPICE equivalent).
 
-<!-- BEGIN VERBATIM TABLE: constantmmf-parameters -->
+<!-- BEGIN TABLE: constantmmf-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Voltage | The magnitude of the MMF, in ampere-turns \((\mathrm{A})\) . The default value is 1 . |
+| Voltage | Source MMF, in A (ampere-turns). Default `1`. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/constantmmf/_
 
-<!-- END VERBATIM TABLE: constantmmf-parameters -->
+<!-- END TABLE: constantmmf-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: constantmmf-probes -->
+<!-- BEGIN TABLE: constantmmf-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| MMF | The magneto-motive force of the source, in ampere-turns \((\mathrm{A})\) . |
+| MMF | Source MMF, in A (ampere-turns). |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/constantmmf/_
 
-<!-- END VERBATIM TABLE: constantmmf-probes -->
+<!-- END TABLE: constantmmf-probes -->
 
 ### Notes
 - Parameter labelled `Voltage` but unit is ampere-turns (analogy with electrical V source).
@@ -74,15 +74,15 @@ Wrapped in pyplecs: no.
 
 SPICE map: n/a (no SPICE equivalent).
 
-<!-- BEGIN VERBATIM TABLE: fluxratemeter-probes -->
+<!-- BEGIN TABLE: fluxratemeter-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Flux rate | The rate-of-change \(\dot{\Phi}\) of magnetic flux flowing through the component, in \((\mathrm{Wb}/\mathrm{s})\) or \(\mathrm{V}\) . |
+| Flux rate | `dΦ/dt` through the block, in Wb/s (= V). |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/fluxratemeter/_
 
-<!-- END VERBATIM TABLE: fluxratemeter-probes -->
+<!-- END TABLE: fluxratemeter-probes -->
 
 ### Notes
 - Output Wb/s = volts per turn. Multiply by N to get winding voltage.

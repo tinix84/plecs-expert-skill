@@ -8,73 +8,73 @@ Note: pyplecs wraps the Turn-On Delay control block as `pyplecs.plecs_components
 
 Wrapped in pyplecs: no.
 
-<!-- BEGIN VERBATIM TABLE: continuouspidcontroller-anti-windup-methods -->
+<!-- BEGIN TABLE: continuouspidcontroller-anti-windup-methods -->
 
 | Name | Description |
 | --- | --- |
-| Back-Calculation | The Back-calculation method changes the integral action when the controller output is in saturation. The integral term is reduced/increased when the controller output is higher/lower than the upper/lower saturation limit. This is done by feeding back the difference between the saturated and the unsaturated controller output. The value of the back-calculation gain \(K_\mathrm{bc}\) determines the rate at which the integrator is reset and is therefore crucial for performance of the anti-windup mechanism. A common choice for this back-calculation gain is: \[K_\mathrm{bc} = \sqrt{\frac{K_\mathrm{i}}{K_\mathrm{d}}}.\] However, this rule can only be applied to full PID controllers. In the case of a PI controller, where \(K_\mathrm{d} = 0\) , it is suggested that \[K_\mathrm{bc} = \frac{K_\mathrm{i}}{K_\mathrm{p}}.\] |
-| Conditional Integration | The Conditional integration method stops the integration when the controller output saturates and the control error \(e\) and the control variable \(u\) have the same sign. This means, the integral action is still applied if it helps to push the controller output out of saturation. |
+| Back-Calculation | Feeds the difference between saturated and unsaturated output back into the integrator. Output above the upper limit: integral term goes down. Output below the lower limit: integral term goes up. Gain `K_bc` sets how fast the integrator resets, so the quality of the anti-windup depends on it. Usual choice for full PID: `K_bc = sqrt(K_i / K_d)`. For PI (`K_d = 0`): `K_bc = K_i / K_p`. |
+| Conditional Integration | Freezes the integrator while the output is saturated and `e` and `u` have equal signs. Integration goes on when it moves the output back into the linear range. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/continuouspidcontroller/_
 
-<!-- END VERBATIM TABLE: continuouspidcontroller-anti-windup-methods -->
+<!-- END TABLE: continuouspidcontroller-anti-windup-methods -->
 
-<!-- BEGIN VERBATIM TABLE: continuouspidcontroller-anti-windup-methods-2 -->
+<!-- BEGIN TABLE: continuouspidcontroller-anti-windup-methods-2 -->
 
 | Name | Description |
 | --- | --- |
-| Anti-Windup with External Saturation | If the saturation is placed externally to the PID controller block, i.e. Saturation is set to external , one can still use the above described anti-windup methods. To feedback the saturated output of the external Saturation block an additional subsystem port \(u^*\) is made visible if the Saturation parameter is set to external and the Anti-windup method parameters is set to an option other than none , see the figure below. |
+| Anti-Windup with External Saturation | Applies when `Saturation` = `external`. Both methods still work. With an `Anti-windup method` other than `none`, the block shows an extra port `u*`: connect the output of the external Saturation block there. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/continuouspidcontroller/_
 
-<!-- END VERBATIM TABLE: continuouspidcontroller-anti-windup-methods-2 -->
+<!-- END TABLE: continuouspidcontroller-anti-windup-methods-2 -->
 
-<!-- BEGIN VERBATIM TABLE: continuouspidcontroller-basic -->
+<!-- BEGIN TABLE: continuouspidcontroller-basic -->
 
 | Name | Description |
 | --- | --- |
-| Controller type | Specifies the controller type. The controller can be of type P , I , PI , PD or PID . |
-| Parameter source | Specifies whether the controller parameters are provided via the mask parameters ( internal ) or via input signals ( external ). |
-| Proportional gain Kp | The proportional gain of the controller. This parameter is shown only if the Controller type parameter is set to P , PI , PD or PID and the Parameter source parameter is set to internal . |
-| Integral gain Ki | The integral gain of the controller. This parameter is shown only if the Controller type parameter is set to I , PI or PID and the Parameter source parameter is set to internal . |
-| Derivative gain Kd | The derivative gain of the controller. This parameter is shown only if the Controller type parameter is set to PD or PID and the Parameter source parameter is set to internal . |
-| Derivative filter coefficient Kf | The filter coefficient which specifies the pole location of the first-order filter in the derivative term. This parameter is shown only if the Controller type parameter is set to PD or PID and the Parameter source parameter is set to internal . |
-| External reset | The behavior of the external reset input. The values rising , falling and either cause a reset of the integrator on the rising, falling or both edges of the reset signal. A rising edge is detected when the signal changes from \(0\) to a positive value, a falling edge is detected when the signal changes from a positive value to \(0\) . If level is chosen, the output signal keeps the initial value while the reset input is not \(0\) . Only the integrator in the integral action is reset. |
-| Initial condition source | Specifies wheter the initial condition is provided via the Initial condition parameter ( internal ) or via an input signal ( external ). |
-| Initial condition | The initial condition of the integrator in the integral action. The value may be a scalar or a vector corresponding to the implicit width of the component. This parameter is shown only if the Initial condition source parameter is set to internal . |
+| Controller type | One of `P`, `I`, `PI`, `PD`, `PID`. |
+| Parameter source | Origin of the gains: `internal` = mask parameters, `external` = input signals. |
+| Proportional gain Kp | Gain of the P term. Visible when `Parameter source` = `internal` and type is `P`, `PI`, `PD` or `PID`. |
+| Integral gain Ki | Gain of the I term. Visible when `Parameter source` = `internal` and type is `I`, `PI` or `PID`. |
+| Derivative gain Kd | Gain of the D term. Visible when `Parameter source` = `internal` and type is `PD` or `PID`. |
+| Derivative filter coefficient Kf | Sets the pole of the first-order filter on the D term. Visible when `Parameter source` = `internal` and type is `PD` or `PID`. |
+| External reset | Event that resets the integrator (I term only). `rising`: signal goes from 0 to a positive value. `falling`: from a positive value to 0. `either`: both edges. `level`: output stays at the initial value as long as the reset input is not 0. |
+| Initial condition source | Origin of the integrator start value: `internal` = parameter `Initial condition`, `external` = input signal. |
+| Initial condition | Start value of the integrator. Scalar, or vector of the implicit block width. Visible when `Initial condition source` = `internal`. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/continuouspidcontroller/_
 
-<!-- END VERBATIM TABLE: continuouspidcontroller-basic -->
+<!-- END TABLE: continuouspidcontroller-basic -->
 
-<!-- BEGIN VERBATIM TABLE: continuouspidcontroller-anti-windup -->
+<!-- BEGIN TABLE: continuouspidcontroller-anti-windup -->
 
 | Name | Description |
 | --- | --- |
-| Saturation | Specifies if the internally placed saturation ( internal ) is used or if the user wants to place the saturation externally ( external ) to the Continuous PID Controller block . If external is selected, the internal Saturation block is not active. |
-| Saturation limits | Specifies whether the saturation limits are provided via the mask parameters ( constant ) or via input signals ( variable ). |
-| Upper saturation limit | An upper limit for the output signal. If the value is inf , the output signal is unlimited. If input and output are vectorized, signals a vector can be used. The number of elements in the vector must match the number of input signals. This parameter is shown only if the Saturation parameter is set to internal and the Saturation limits parameter is set to constant . |
-| Lower saturation limit | A lower limit for the output signal. If the value is -inf , the output signal is unlimited. If input and output are vectorized, signals a vector can be used. The number of elements in the vector must match the number of input signals. This parameter is shown only if the Saturation parameter is set to internal and the Saturation limits parameter is set to constant . |
-| Anti-Windup method | Specifies the method to avoid windup of the integral action. See Anti-windup methods above. |
-| Back-calculation gain | The gain of the back-calculation anti-windup method. This parameter is shown only of the Anti-windup method parameter is set to Back-calculation . |
+| Saturation | `internal` = limiter inside the block. `external` = limiter that the user adds outside the block; the inner one is then off. |
+| Saturation limits | Origin of the limits: `constant` = mask parameters, `variable` = input signals. |
+| Upper saturation limit | Highest output value. `inf` = no limit. Vectorized signals: vector with one element per input signal. Visible when `Saturation` = `internal` and `Saturation limits` = `constant`. |
+| Lower saturation limit | Lowest output value. `-inf` = no limit. Vectorized signals: vector with one element per input signal. Visible when `Saturation` = `internal` and `Saturation limits` = `constant`. |
+| Anti-Windup method | Protection of the integrator against windup. Methods: see the table above. |
+| Back-calculation gain | `K_bc`. Visible when `Anti-windup method` = `Back-calculation`. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/continuouspidcontroller/_
 
-<!-- END VERBATIM TABLE: continuouspidcontroller-anti-windup -->
+<!-- END TABLE: continuouspidcontroller-anti-windup -->
 
-<!-- BEGIN VERBATIM TABLE: continuouspidcontroller-probes -->
+<!-- BEGIN TABLE: continuouspidcontroller-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Proportional action | Proportion of the proportional action of the controller output signal. |
-| Integral action | Proportion of the integral action of the controller output signal. |
-| Derivative action | Proportion of the derivative action of the controller output signal. |
-| Controller output before saturation | The input signal of the saturation block. |
-| Controller output after saturation | The output signal of the saturation block. |
+| Proportional action | P part of the output. |
+| Integral action | I part of the output. |
+| Derivative action | D part of the output. |
+| Controller output before saturation | Limiter input. |
+| Controller output after saturation | Limiter output. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/continuouspidcontroller/_
 
-<!-- END VERBATIM TABLE: continuouspidcontroller-probes -->
+<!-- END TABLE: continuouspidcontroller-probes -->
 
 ### Notes
 - Anti-windup options: none, back-calculation, conditional. Pick back-calc for full PID; conditional integration for PI without `K_bc`.
@@ -87,29 +87,29 @@ _Source: https://docs.plexim.com/plecs/latest/components-by-category/continuousp
 
 Wrapped in pyplecs: no.
 
-<!-- BEGIN VERBATIM TABLE: transferfcn-parameters -->
+<!-- BEGIN TABLE: transferfcn-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Numerator coefficients | A vector of the \(s\) term coefficients \([n_n \ldots  n_1, n_0]\) for the numerator, written in descending order of powers of \(s\) . For example, the numerator \(s^3+2s\) would be entered as [1,0,2,0] }. The Transfer Function supports multiple outputs for a single input by entering a matrix for the numerator. Each row of the matrix defines the numerator coefficients of an output. |
-| Denominator coefficients | A vector of the \(s\) term coefficients \([d_n \ldots d_1, d_0]\) for the denominator, written in descending order of powers of \(s\) . Note The order of the denominator (highest power of \(s\) ) must be greater than or equal to the order of the numerator. |
-| Initial condition | The initial condition vector of the internal states of the Transfer Function in the form \([x_n \ldots  x_1, x_0]\) . The initial condition must be specified for the controller normal form, depicted below for the transfer function \[\frac{Y(s)}{U(s)}=\frac{n_2s^2+n_1s+n_0}{d_2s^2+d_1s+d_0} = b_2\left(a_2 + \frac{a_1s + a_0}{s^2 + b_1s + b_0}\right)\] Fig. 161 Transfer function controller normal form  where \[\begin{split}\begin{array}{rcll} b_i & = & \frac{\displaystyle d_i}{\displaystyle d_n} & \mbox{for $i<n$ }\\ b_n & = & \frac{\displaystyle 1}{\displaystyle d_n}\\ a_i & = & n_i - \frac{\displaystyle n_n d_i}{\displaystyle d_n} & \mbox{for $i<n$}\\ a_n & = & n_n \end{array}\end{split}\] For the normalized transfer function (with \(n_n = 0\) and \(d_n = 1\) ) this simplifies to \(b_i = d_i\) and \(a_i = n_i\) . Note The number of internal states is defined by the highest power of \(s\) of the denominator. Note A scalar initial condition will be applied to all internal states. Note In case of scalar expansion (multiple input signals), the initial condition can also be a matrix, where each row defines the initial condition for the individual inputs. |
+| Numerator coefficients | Vector `[n_n ... n_1 n_0]`, highest power of `s` first. Example: `s^3+2s` → `[1,0,2,0]`. Matrix = one input with several outputs, one row per output. |
+| Denominator coefficients | Vector `[d_n ... d_1 d_0]`, highest power of `s` first. Order must be at least the numerator order. |
+| Initial condition | Start values `[x_n ... x_1 x_0]` of the states in controller normal form. Count of states = highest power of `s` in the denominator. Second-order form: `Y/U = b2*(a2 + (a1*s + a0)/(s^2 + b1*s + b0))`. General coefficients: `b_n = 1/d_n`, `a_n = n_n`, and for `i < n`: `b_i = d_i/d_n`, `a_i = n_i - n_n*d_i/d_n`. Normalized case (`n_n = 0`, `d_n = 1`): `b_i = d_i`, `a_i = n_i`. Scalar = same value for all states. Several inputs (scalar expansion): matrix, one row per input. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/transferfcn/_
 
-<!-- END VERBATIM TABLE: transferfcn-parameters -->
+<!-- END TABLE: transferfcn-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: transferfcn-probes -->
+<!-- BEGIN TABLE: transferfcn-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Input | The input signal. |
-| Output | The output signal. |
-| State | The internal states of the controller normal form. |
+| Input | Block input. |
+| Output | Block output. |
+| State | States of the controller normal form. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/transferfcn/_
 
-<!-- END VERBATIM TABLE: transferfcn-probes -->
+<!-- END TABLE: transferfcn-probes -->
 
 ### Notes
 - Coefficients descending order of `s`. Pad zeros for missing terms (e.g. `s^3 + 2s` → `[1 0 2 0]`).
@@ -122,29 +122,29 @@ _Source: https://docs.plexim.com/plecs/latest/components-by-category/transferfcn
 
 Wrapped in pyplecs: no.
 
-<!-- BEGIN VERBATIM TABLE: statemachines-table-0 -->
+<!-- BEGIN TABLE: statemachines-table-0 -->
 
 | Macro | Type | Access | Description |
 | --- | --- | --- | --- |
-| CurrentTime | double | R | Returns the current simulation time. |
-| SetErrorMessage ( char * msg ) | void | W | Use this macro to report errors that occur in your code. The simulation will be terminated after the current simulation step. In general, this macro should be followed by a return statement. The pointer msg must point to static memory. |
-| SetWarningMessage ( char * msg ) | void | W | Use this macro to report warnings. The warning status is reset after the execution of the current simulation step, so you do not need to reset it manually. The pointer msg must point to static memory. |
+| CurrentTime | double | R | Simulation time now. |
+| SetErrorMessage ( char * msg ) | void | W | Reports an error from user code. PLECS stops after the present step. Put `return` directly after it. `msg` must be static memory. |
+| SetWarningMessage ( char * msg ) | void | W | Reports a warning from user code. PLECS clears it after each step, no manual reset. `msg` must be static memory. |
 
 _Source: https://docs.plexim.com/plecs/latest/statemachines/_
 
-<!-- END VERBATIM TABLE: statemachines-table-0 -->
+<!-- END TABLE: statemachines-table-0 -->
 
-<!-- BEGIN VERBATIM TABLE: statemachines-table-1 -->
+<!-- BEGIN TABLE: statemachines-table-1 -->
 
 | Type | Value |  |
 | --- | --- | --- |
 | Continuous | [0, 0] or 0 |  |
-| Discrete-Periodic | [ T p , T o ] or T p | T p : Sample period, \(0 < {}\) T p T o : Sample offset, \(0 \le{}\) T o \({}<{}\) T p |
+| Discrete-Periodic | [ T p , T o ] or T p | `T_p` = period, `0 < T_p`. `T_o` = offset, `0 <= T_o < T_p`. |
 | Inherited | [-1, 0] or -1 |  |
 
 _Source: https://docs.plexim.com/plecs/latest/statemachines/_
 
-<!-- END VERBATIM TABLE: statemachines-table-1 -->
+<!-- END TABLE: statemachines-table-1 -->
 
 ### Notes
 - Sample-time conventions same as elsewhere in PLECS: -1 inherit, 0 continuous, [Tp Toff] discrete.

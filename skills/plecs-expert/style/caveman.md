@@ -31,17 +31,17 @@ If a banned word is unavoidable (rare), include the literal marker `<!-- caveman
 **Good (caveman):**
 > MOSFET model. Conduction + switching loss. Enable via `model_level=2`.
 
-## What's verbatim, what's rewritten
+## What stays exact, what is rewritten
 
 | Section type | Posture |
 |--------------|---------|
-| Parameter tables | Verbatim (facts) |
-| RPC function signatures | Verbatim (facts) |
-| XML element grammar | Verbatim (facts) |
-| Defaults & units | Verbatim (facts) |
+| Parameter names, defaults, units, ranges | Exact (facts) |
+| RPC function signatures | Exact (facts) |
+| XML element grammar | Exact (facts) |
+| Descriptions in tables | Rewritten in caveman style |
 | Explanatory prose | Rewritten in caveman style |
 | Examples (our own) | Caveman style |
 
 ## Style guide for tables
 
-Tables are facts. Keep verbatim from docs.plexim.com. Add a `Source:` line below each table pointing to the source URL.
+Keep names, defaults, units and signatures exact. Write each description in our own words, never a sentence from docs.plexim.com. Add a `Source:` line below each table pointing to the source URL.
