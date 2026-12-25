@@ -504,3 +504,55 @@ def test_authored_feedback_controller_has_an_accepted_tagged_cycle():
     assert report["quality"]["weighted_total"] == 0
     assert "feedback" in report["tagged"]
     assert [finding for finding in sheet.lint() if finding.severity == "error"] == []
+
+
+NORMAL = {"right": (1, 0), "left": (-1, 0), "down": (0, 1), "up": (0, -1)}
+# Side of the single terminal 1. All other terminals are on the opposite side.
+# The measured geometry of a Demux is the same as that of a Mux.
+MUX_TERMINAL_1_SIDE = {
+    ("right", False): "right", ("right", True): "left",
+    ("left", False): "left", ("left", True): "right",
+    ("up", False): "up", ("up", True): "down",
+    ("down", False): "down", ("down", True): "up",
+}
+OPPOSITE = {"right": "left", "left": "right", "up": "down", "down": "up"}
+
+
+@pytest.mark.parametrize("direction,flipped", MUX_TERMINAL_1_SIDE)
+@pytest.mark.parametrize("width", [2, 3, 4])
+@pytest.mark.parametrize("kind", ["SignalMux", "SignalDemux"])
+def test_mux_and_demux_terminals_face_their_own_side(kind, width, direction, flipped):
+    shape = geometry.shape(kind, (100, 200), direction, flipped, {"Width": str(width)})
+    single = MUX_TERMINAL_1_SIDE[direction, flipped]
+    expected = {"1": NORMAL[single]}
+    expected.update({str(term): NORMAL[OPPOSITE[single]] for term in range(2, width + 2)})
+
+    assert {term: blockdiagram._port_normal(shape, point)
+            for term, point in shape.terminals.items()} == expected
+
+
+def test_subsystem_outputs_beyond_a_tall_frame_face_right():
+    # PLECS puts a Subsystem output 4 px outside the frame.
+    shape = geometry.Shape((-25, -60, 25, 60), {}, True)
+
+    assert blockdiagram._port_normal(shape, (29, -50)) == (1, 0)
+    assert blockdiagram._port_normal(shape, (29, 50)) == (1, 0)
+
+
+def test_corner_terminal_keeps_the_side_of_its_larger_offset():
+    assert blockdiagram._port_normal(geometry.Shape((-10, -20, 10, 20), {}, True), (10, -20)) == (0, -1)
+    assert blockdiagram._port_normal(geometry.Shape((-20, -10, 20, 10), {}, True), (20, -10)) == (1, 0)
+
+
+def test_tag_of_an_outer_mux_input_goes_out_at_the_input_side():
+    nl = autolayout.Netlist()
+    nl.part("Mux", "SignalMux", {"Width": "3"}, at=(0, 0))
+    part = nl.parts["Mux"]
+    shape = geometry.shape("SignalMux", (0, 0), "right", False, {"Width": "3"})
+
+    placement = blockdiagram._tag_placement(part, shape, shape.terminals["2"], "in", "a")
+
+    assert placement["kind"] == "From"
+    assert placement["direction"] == "right"
+    assert placement["label"] == "west"
+    assert placement["terminal"] == (-25, -10)
