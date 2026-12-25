@@ -222,3 +222,90 @@ def test_three_input_mux_has_four_distinct_measured_terminals():
     assert shape.measured
     assert shape.terminals == {"1": (10, 0), "2": (-5, -10),
                                "3": (-5, 0), "4": (-5, 10)}
+
+
+ORIENTATIONS = [f"{d}/{f}" for d in ("right", "down", "left", "up") for f in ("off", "on")]
+
+
+def _rotated(point, direction, flipped):
+    """Carry a right/off offset into another orientation, as PLECS does."""
+    x, y = point
+    quarter_turns = {"right": 0, "down": 1, "left": 2, "up": 3}[direction]
+    if flipped:
+        y = -y
+        quarter_turns += 2
+    for _ in range(quarter_turns % 4):
+        x, y = -y, x
+    return x, y
+
+
+@pytest.mark.parametrize("flipped", [False, True])
+@pytest.mark.parametrize("direction", ["right", "down", "left", "up"])
+@pytest.mark.parametrize("width", [2, 3, 4])
+@pytest.mark.parametrize("kind", ["SignalMux", "SignalDemux"])
+def test_mux_and_demux_rotate_rigidly_in_every_orientation(kind, width, direction, flipped):
+    # Terminal 1 is the bus side. The others are 10 px apart, centred on the block.
+    base = {"1": (10, 0)}
+    base.update({str(i + 2): (-5, 10 * i - 5 * (width - 1)) for i in range(width)})
+    corners = [_rotated(c, direction, flipped) for c in ((-5, -5 * width), (10, 5 * width))]
+    xs, ys = zip(*corners)
+
+    shape = geometry.shape(kind, (0, 0), direction, flipped, {"Width": str(width)})
+
+    assert shape.measured
+    assert shape.terminals == {n: _rotated(p, direction, flipped) for n, p in base.items()}
+    assert shape.box == (min(xs), min(ys), max(xs), max(ys))
+
+
+@pytest.mark.parametrize("orientation", ORIENTATIONS)
+@pytest.mark.parametrize(
+    ("kind", "params", "inputs"),
+    [("Product", {"Inputs": "2"}, ("2", "3")), ("Scope", {"@Axes": "2"}, ("1", "2"))],
+)
+def test_two_input_product_and_scope_inputs_are_20_px_from_the_centre(kind, params, inputs, orientation):
+    # Measured in the PLECS 4.9 window: the same distance as the inputs of a two-input Sum.
+    direction, flip = orientation.split("/")
+
+    shape = geometry.shape(kind, (0, 0), direction, flip == "on", params)
+
+    expected = [_rotated(p, direction, flip == "on") for p in ((5, -20), (-5, -20))]
+    assert [shape.terminals[n] for n in inputs] == expected
+    assert all(shape.box[0] <= x <= shape.box[2] and shape.box[1] <= y <= shape.box[3]
+               for x, y in expected)
+
+
+def _extractor():
+    pytest.importorskip("pymupdf", reason="maintainer dependency of the extractor")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "maintainer/geometry"))
+    import extract_geometry
+    return extract_geometry
+
+
+def _printed(orientation, terminals):
+    """An orientation cell as (box, points), from (x, y, kind) terminals given in 'right/off'.
+    The box reaches from the centre to the terminals, as for port markers at the outline."""
+    direction, flip = orientation.split("/")
+    points = [(*_rotated((x, y), direction, flip == "on"), kind) for x, y, kind in terminals]
+    xs, ys = [0, *(p[0] for p in points)], [0, *(p[1] for p in points)]
+    return [min(xs), min(ys), max(xs), max(ys)], points
+
+
+def test_extractor_rounds_a_rigid_block_the_same_in_every_orientation():
+    # Only right/off prints the first terminal below the 12.5 px rounding limit. It is 2.6 px off
+    # the others, which is the largest difference in the real print. The terminals have no mirror
+    # symmetry, and their order differs, so they must be turned back and matched by position.
+    printed = {o: _printed(o, [(-5, 5, "sig"), (-5, -13, "elec")]) for o in ORIENTATIONS}
+    printed["right/off"] = _printed("right/off", [(-5, -10.4, "elec"), (-5, 5, "sig")])
+
+    settled = _extractor().snap_orientations(printed)
+
+    for orientation in ORIENTATIONS:
+        assert settled[orientation] == _printed(orientation, [(-5, -15, "elec"), (-5, 5, "sig")]), orientation
+
+
+def test_extractor_keeps_the_measured_points_of_a_block_that_does_not_rotate_rigidly():
+    # When the block is upright, its terminal is one grid step closer to the centre.
+    def cells(level, upright, y):
+        return {o: _printed(o, [(level if o[0] in "rl" else upright, y, "sig")]) for o in ORIENTATIONS}
+
+    assert _extractor().snap_orientations(cells(-19.6, -15.4, 4.7)) == cells(-20, -15, 5)
