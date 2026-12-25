@@ -65,6 +65,18 @@ def test_accept_stores_only_the_hash(repo, capsys):
     assert (repo / "demo.md").read_text(encoding="utf-8") == REFERENCE
 
 
+def test_accepted_table_that_we_left_out_is_reported_without_rows(repo, monkeypatch, capsys):
+    sync_tables.main(["--accept", "demo-parameters", "demo-gone"])
+    (repo / "demo.md").write_text("# demo\n", encoding="utf-8")
+    capsys.readouterr()
+    assert sync_tables.main([]) == 0
+    changed = {"demo-parameters": SOURCE + "\n| More | x |"}
+    monkeypatch.setattr(sync_tables, "extract_tables", lambda html, url: changed)
+    assert sync_tables.main([]) == 1
+    out = capsys.readouterr().out
+    assert "CHANGED `demo.md` table `demo-parameters`" in out and "row added" not in out
+
+
 def test_failed_fetch_reports_no_table_as_gone(repo, monkeypatch, capsys):
     def fail(url):
         raise OSError("offline")

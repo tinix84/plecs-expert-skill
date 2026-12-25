@@ -73,6 +73,7 @@ _Source: https://docs.plexim.com/plecs/latest/codegeneration/_
 <!-- END TABLE: codegeneration-codegenswitchtypes -->
 
 ### Notes
+- Choice between ideal and non-ideal model: since PLECS 4.9.
 - Ideal model = combinatorial state-space matrix per switching combination.
 - Non-ideal model = constant matrix; cheap for many switches but adds leakage.
 
@@ -97,6 +98,20 @@ _Source: https://docs.plexim.com/plecs/latest/codegeneration/_
 ### Notes
 - Loop order: `model_initialize` → repeat (`model_output`, `model_update` OR single `model_step`) → `model_terminate`.
 - Split output/update needed for low-latency I/O paths (DMA, DAC).
+
+## Subsystems for code generation
+
+Coder dialog: menu `Coder`, entry `Coder options…`. Menu needs a PLECS Coder license.
+
+<!-- BEGIN TABLE: codegeneration-generating-code -->
+
+| Name | Description |
+| --- | --- |
+| Code Generation subsystems | Select the subsystem, open `Execution settings…` (menu `Edit` > `Subsystem`, or context menu) and turn on `Enable code generation`. Other way: library block for a code generation subsystem. Turns on `Treat as atomic unit` and turns off `Minimize occurrence of algebraic loops`. No nesting: not possible if a parent or an inner subsystem has it on. |
+
+_Source: https://docs.plexim.com/plecs/latest/codegeneration/_
+
+<!-- END TABLE: codegeneration-generating-code -->
 
 ## General code-gen options
 
@@ -141,7 +156,7 @@ _Source: https://docs.plexim.com/plecs/latest/codegeneration/_
 
 | Name | Description |
 | --- | --- |
-| Generate separate output and update functions | On = `model_output` and `model_update` in place of `model_step`. Use it when outputs must be ready early in the task, for example for a DAC, a digital output, a logger or a DMA transfer. |
+| Generate separate output and update functions | On = `model_output` and `model_update` in place of `model_step`. Use it when outputs must be ready early in the task, for example for a DAC, a digital output, a logger or a DMA transfer. Since PLECS 4.5. |
 
 _Source: https://docs.plexim.com/plecs/latest/codegeneration/_
 
@@ -154,8 +169,8 @@ _Source: https://docs.plexim.com/plecs/latest/codegeneration/_
 | Name | Description |
 | --- | --- |
 | Tasking mode | Single-tasking or multi-tasking. |
-| Discretization step size | Base sample time of the code. Also discretizes the physical model equations and the continuous states of control blocks. |
-| Task configuration | Table of tasks, multi-tasking mode only. `Task name`: unique. `Sample time`: integer multiple of the base sample time, `0` = base sample time. `Core`: for targets with several cores. `CPU`: for targets with several processors. `Default`: task for blocks outside every Task Frame. Pairs of core and sample time are unique. Row 1 = base task (base sample time, core 0) and is locked in these columns. To assign blocks: put a Task Frame around them and choose the task in its dialog. Blocks can run slower than their task (integer multiple of its sample time) or be continuous. |
+| Discretization step size | Base sample time of the code. Also discretizes the physical model equations and the continuous states of control blocks. Since PLECS 4.9. |
+| Task configuration | Table of tasks, multi-tasking mode only. `Task name`: unique. `Sample time`: integer multiple of the base sample time, `0` = base sample time. `Core`: for targets with several cores. `CPU`: for targets with several processors, since PLECS 4.8. `Default`: task for blocks outside every Task Frame. Pairs of core and sample time are unique. Row 1 = base task (base sample time, core 0) and is locked in these columns. To assign blocks: put a Task Frame around them and choose the task in its dialog. Blocks can run slower than their task (integer multiple of its sample time) or be continuous. |
 | Thermal model task | Multi-tasking only. Puts all thermal calculations into one task, usually on another core with a slower sample time, because switch losses take long to compute. Thermal task runs asynchronously. Limited to power modules set to `Sub-cycle average`. Default `use native task`: thermal model runs in step with its electrical model, as the Task Frames say. |
 
 _Source: https://docs.plexim.com/plecs/latest/codegeneration/_
@@ -165,6 +180,59 @@ _Source: https://docs.plexim.com/plecs/latest/codegeneration/_
 ### Notes
 - Multi-tasking spawns one C task per row in the table.
 - Sample time per task = integer multiple of base step. 0 means base.
+
+## RT Box solvers
+
+Three solvers for physical systems on the Plexim RT Box. Details per target: documentation of the RT Box target support package.
+
+### CPU
+
+Widest component range: electrical, mechanical, magnetic, thermal, control. All RT Box models.
+
+<!-- BEGIN TABLE: codegeneration-cpu -->
+
+| Name | Description |
+| --- | --- |
+| Time step | 1 µs or more, depends on model complexity. |
+| Workflow | Default solver, needs no setting. Power converters: Plexim recommends the `Sub-cycle average` configuration (all Power Modules, some Nanostep components). |
+| Switch model | Ideal by default. Non-ideal: set `Switch model (CPU code generation)` to `Non-ideal`, in components that have this parameter. |
+
+_Source: https://docs.plexim.com/plecs/latest/codegeneration/_
+
+<!-- END TABLE: codegeneration-cpu -->
+
+### FlexArray
+
+FPGA solver for electrical circuits. RT Box 2, 3 and 4.
+
+<!-- BEGIN TABLE: codegeneration-flexarray -->
+
+| Name | Description |
+| --- | --- |
+| Time step | 50 ns or more, depends on model complexity. |
+| Workflow | In the Electrical Model Settings block, set `Target` to `FlexArray`. Only the electrical system moves there: control logic and other domains stay on the CPU. Power converters: Plexim recommends the `Sub-cycle average` configuration (all Power Modules, some Nanostep components). |
+| Switch model | Non-ideal. |
+
+_Source: https://docs.plexim.com/plecs/latest/codegeneration/_
+
+<!-- END TABLE: codegeneration-flexarray -->
+
+### Nanostep
+
+FPGA solver for selected switched-mode converter topologies from the Nanostep library. All RT Box models.
+
+<!-- BEGIN TABLE: codegeneration-nanostep -->
+
+| Name | Description |
+| --- | --- |
+| Time step | Fixed. RT Box CE and 1: one solver, 7.5 ns. RT Box 2, 3 and 4: two solvers, 4 ns each. Each step samples the gate signals, updates the states and detects zero crossings. |
+| Workflow | Build the converter from Nanostep library components. Where the choice exists, set the configuration to `Nanostep / Switched`. Signals: use the Nanostep Probe and Nanostep Scope blocks from the RT Box target support package. |
+| Solver weight | Capacity: 3 units per solver. Weight `1` = one third of a solver, weight `3` = a full solver. Example RT Box 2 (two solvers): at most six components of weight `1`, or two of weight `3`. |
+| Switch model | Ideal. |
+
+_Source: https://docs.plexim.com/plecs/latest/codegeneration/_
+
+<!-- END TABLE: codegeneration-nanostep -->
 
 ## Simulink Coder options (Blockset)
 

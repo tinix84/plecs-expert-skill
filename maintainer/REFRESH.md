@@ -27,6 +27,8 @@ The script writes nothing. It lists each changed table with its source page, and
 2. Update names, defaults, units and signatures. Write each description in your own words. Do not copy or lightly edit a sentence from Plexim ([LICENSE-NOTES.md](../LICENSE-NOTES.md)).
 3. Store the new hash: `python maintainer/sync_tables.py --accept <slug>`.
 
+If a new table does not help a user of the skills, leave it out and store its hash. Then the script reports it again only when it changes. Left out so far: `codegeneration-real-time-simulations` (explanation of offline simulation, no settings).
+
 Slugs such as `scripting-table-1` count the tables on the page. If Plexim adds a table, later slugs move by one. Then compare the row names before you edit.
 
 ## 3. Re-author flagged prose

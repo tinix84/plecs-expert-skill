@@ -21,7 +21,7 @@ The PLECS C-Script API exposes these macros to the user code. R = read-only, W =
 | NumZCSignals | int | R | Count of zero-crossing signals. |
 | NumParameters | int | R | Count of user parameters. |
 | CurrentTime | double | R | Simulation time now. Inside the start function: start time of the simulation. |
-| NumSampleTime | int | R | Count of sample times. |
+| NumSampleTimes | int | R | Count of sample times. Older docs spell it `NumSampleTime`. If one name does not compile, use the other. |
 | SampleTimePeriod ( int i ) | int | R | Period of sample time `i`. |
 | SampleTimeOffset ( int i ) | int | R | Offset of sample time `i`. |
 | IsMajorStep | int | R | `1` in a major time step, `0` in a minor one. |

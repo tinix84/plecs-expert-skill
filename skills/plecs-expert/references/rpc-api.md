@@ -35,13 +35,13 @@ _Source: https://docs.plexim.com/plecs/latest/scripting/_
 
 | Parameter | Description |
 | --- | --- |
-| Solver | `auto`, `dopri`, `radau` or `discrete`. |
+| Solver | `auto`, `dopri`, `radau` or `discrete`. With a PLECS Spice license also `sdirk` and `esdirk`. |
 | StartTime | Value of the time `t` at the start of the run, in s. |
 | TimeSpan | Length of the run, in s. Run ends when `t` has advanced by this amount. |
 | StopTime | Obsolete. Exists only for old scripts. Do not use it in new code: set `TimeSpan`. |
-| OutputTimes OutputTimesOption | Select the time points in the result. Modes: next table. |
-| InitialSystemState | State at the start of the run. Replaces the System State setting of the model. Source: `plecs('get', mdlName, 'SystemState')` after a simulation or a steady-state analysis. |
-| Timeout | Limit on wall-clock time, in s. Not negative. `0` = no limit. PLECS stops the run with a timeout error at the limit. |
+| OutputTimes OutputTimesOption | Select the time points in the result. Modes: see the OutputTimesOption table. `OutputTimes`: since PLECS 4.5. `OutputTimesOption`: since PLECS 4.7. |
+| InitialSystemState | State at the start of the run. Replaces the System State setting of the model. Source: `plecs('get', mdlName, 'SystemState')` after a simulation or a steady-state analysis. Since PLECS 4.7. |
+| Timeout | Limit on wall-clock time, in s. Not negative. `0` = no limit. PLECS stops the run with a timeout error at the limit. Since PLECS 4.1. |
 | MaxStep | See [solver.md](solver.md), Max Step Size. Variable-step solvers only. |
 | InitStep | See [solver.md](solver.md), Initial Step Size. Variable-step solvers only. |
 | FixedStep | Step of the fixed-step solver. Physical model is discretized with the same step. Fixed-step solver only. |
@@ -53,11 +53,37 @@ _Source: https://docs.plexim.com/plecs/latest/scripting/_
 
 <!-- END TABLE: scripting-table-1 -->
 
+## SolverOpts — SPICE simulation
+
+More `SolverOpts` fields, for models with SPICE circuits (PLECS Spice). From the PLECS 5.0 manual, which names no start version. Meaning and dialog names: [SPICE solver options](https://docs.plexim.com/plecs/latest/spice/using-spice/#section-spice-solver-options).
+
+<!-- BEGIN TABLE: scripting-table-2 -->
+
+| Parameter | Description |
+| --- | --- |
+| MixedSignalSolverBypassOperatingPoint | `on` / `off`. `on` = no operating point analysis, simulation starts from zero. |
+| MixedSignalSolverInitialConditions | `on` / `off`. Decides if the operating point analysis uses the initial conditions from the user. |
+| MixedSignalSolverMaxNewtonIterations | Limit on Newton iterations in each implicit stage. Transient analysis. |
+| MixedSignalSolverNumThreads | Limit on solver threads in a SPICE simulation. |
+| OperatingPointMaxNewtonIterations | Limit on Newton iterations. Operating point analysis. |
+| OperatingPointRelativeNewtonTolerance | Relative tolerance of the local integration error. Operating point analysis. |
+| OperatingPointAbsoluteNewtonTolerance | Absolute tolerance of the local integration error. Operating point analysis. |
+| OperatingPointNodalVoltageNewtonTolerance | Tolerance of the node voltages. Operating point analysis. |
+| SpiceTemperature | Default temperature of SPICE circuits. Same as netlist directive `.temp`. |
+| SpiceShuntGMin | Small conductance from each node to ground. Avoids ill-conditioned matrices. |
+| SpiceInductorRPar | Ratio that sets a resistance parallel to each inductor. |
+| SpiceInductorRSer | Small resistance in series with each inductor. |
+| SpiceCapacitorGPar | Ratio that sets a conductance parallel to each capacitor. |
+
+_Source: https://docs.plexim.com/plecs/latest/scripting/_
+
+<!-- END TABLE: scripting-table-2 -->
+
 ## OutputTimesOption — output-time mode
 
 Controls how `OutputTimes` is interpreted by the scripted simulator. Use via `solver_opts={'OutputTimes': [...], 'OutputTimesOption': 'specified'}`.
 
-<!-- BEGIN TABLE: scripting-table-2 -->
+<!-- BEGIN TABLE: scripting-table-3 -->
 
 | OutputTimesOption | Interpretation of OutputTimes |
 | --- | --- |
@@ -67,13 +93,13 @@ Controls how `OutputTimes` is interpreted by the scripted simulator. Use via `so
 
 _Source: https://docs.plexim.com/plecs/latest/scripting/_
 
-<!-- END TABLE: scripting-table-2 -->
+<!-- END TABLE: scripting-table-3 -->
 
 ## AnalysisOpts — steady-state and small-signal
 
 Field bag for `plecs.analyze(...)`. Not wrapped — call via `plecs_rpc('plecs.analyze', mdl, name, opts)`.
 
-<!-- BEGIN TABLE: scripting-table-3 -->
+<!-- BEGIN TABLE: scripting-table-4 -->
 
 | Parameter | Description |
 | --- | --- |
@@ -94,11 +120,11 @@ Field bag for `plecs.analyze(...)`. Not wrapped — call via `plecs_rpc('plecs.a
 | AmplitudeRange | Range of the sine amplitude. AC sweep only. |
 | Amplitude | Height of the discrete pulse. Impulse response analysis only. |
 | MaxNumberOfThreads | Limit on parallel threads. |
-| ShowResults | Bode plot after the analysis, yes or no. Small-signal analysis only. |
+| ShowResults | Bode plot after the analysis, yes or no. Small-signal analysis only. Since PLECS 4.3. |
 
 _Source: https://docs.plexim.com/plecs/latest/scripting/_
 
-<!-- END TABLE: scripting-table-3 -->
+<!-- END TABLE: scripting-table-4 -->
 
 ## OutputFormat / ModelVars / SolverOpts — top-level options struct
 
@@ -108,9 +134,9 @@ Top-level dict given to `plecs.simulate(mdl, opts)` or `plecs.analyze(mdl, name,
 
 | Name | Description |
 | --- | --- |
-| OutputFormat | Optional string. `Plain` (default) = RPC struct. `MatFile` = binary MAT-file, more efficient for results with many points, but the client must be able to read it. |
+| OutputFormat | Optional string. `Plain` (default) = RPC struct. `MatFile` = binary MAT-file, more efficient for results with many points, but the client must be able to read it. Since PLECS 4.4. |
 | ModelVars | Optional struct, field name = variable name. Replaces values from the model initialization commands. Types: scalar, vector, matrix, 3d array, string. Order: initialization commands, then `ModelVars`, then component parameters. |
-| SolverOpts | Optional struct, field name = solver parameter. Replaces values from the Simulation Parameters dialog. Fields: SolverOpts table above. |
+| SolverOpts | Optional struct, field name = solver parameter. Replaces values from the Simulation Parameters dialog. Fields: the two SolverOpts tables above. |
 
 _Source: https://docs.plexim.com/plecs/latest/scripting/_
 

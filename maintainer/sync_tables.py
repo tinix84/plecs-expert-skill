@@ -189,8 +189,9 @@ def docs_drift(manifest: dict, accept: frozenset[str] = frozenset()) -> list[str
                     continue
                 kind = "CHANGED" if slug in stored else "NEW"
                 issues.append(f"- {kind} `{rel_file}` table `{slug}` (source: {url})")
-                if kind == "CHANGED":
-                    old, new = row_names(local_table(text, slug)), row_names(body)
+                block = local_table(text, slug)
+                if kind == "CHANGED" and block:
+                    old, new = row_names(block), row_names(body)
                     issues += [f"  - row added: `{n}`" for n in new if n not in old]
                     issues += [f"  - row removed: `{n}`" for n in old if n not in new]
         if complete:
@@ -213,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     issues = docs_drift(manifest, frozenset(args.accept))
     if args.accept:
-        MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(issues) if issues else "no docs drift")
     return 1 if issues else 0
 

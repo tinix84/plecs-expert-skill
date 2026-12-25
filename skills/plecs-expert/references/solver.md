@@ -28,7 +28,7 @@ Two variable-step methods: DOPRI (non-stiff, default) and RADAU (stiff). `auto` 
 
 | Name | Description |
 | --- | --- |
-| Variable-step | Step size follows the model: small in fast transients, large in slow phases, and adjusted to land on discontinuities. Best general choice. `DOPRI`: explicit Runge-Kutta, order 5 (Dormand-Prince). Best for non-stiff systems. Stops with advice to change solver when it finds stiffness (time constants several decades apart, which force tiny steps). `RADAU`: fully implicit Runge-Kutta, three stages, order 5 (Radau IIA). For stiff systems, slower than DOPRI on others. `auto`: starts with DOPRI and changes to RADAU when the system becomes stiff. The docs call both DOPRI and `auto` the default. |
+| Variable-step | Step size follows the model: small in fast transients, large in slow phases, and adjusted to land on discontinuities. Best general choice. `DOPRI`: explicit Runge-Kutta, order 5 (Dormand-Prince). Best for non-stiff systems. Stops with advice to change solver when it finds stiffness (time constants several decades apart, which force tiny steps). `RADAU`: fully implicit Runge-Kutta, three stages, order 5 (Radau IIA). For stiff systems, slower than DOPRI on others. `auto`: starts with DOPRI and changes to RADAU when the system becomes stiff. The docs call both DOPRI and `auto` the default. `auto`: since PLECS 4.5. With PLECS Spice, more solvers are available. |
 
 _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/_
 
@@ -102,7 +102,7 @@ _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/
 
 | Name | Description |
 | --- | --- |
-| Non-ideal switch resistance (code generation) | Resistance of non-ideal switches in generated code. |
+| Non-ideal switch resistance (code generation) | Resistance of non-ideal switches in generated code. Since PLECS 4.9. |
 | Disc. method | Discretization algorithm for the electro-magnetic state-space model. |
 | ZC step size | Relative size of the step across a non-sampled event, for example a current or voltage zero crossing. Default `1e-9`. Used by the Switch Manager. |
 | Tolerances | Limits for the consistency check of the states after a switching event. Defaults: relative `1e-3`, absolute `1e-6`. |
@@ -131,7 +131,7 @@ _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/
 | Name | Description |
 | --- | --- |
 | Use extended precision | On = state-space matrices computed with higher precision. Use it when PLECS reports a system matrix close to singular. |
-| Remove unused state-space outputs | On (default) = no output equations for meters that nothing uses. Turn it off if a script must extract the state-space matrices. |
+| Remove unused state-space outputs | On (default) = no output equations for meters that nothing uses. Turn it off if a script must extract the state-space matrices. Since PLECS 4.8, off by default in older models. |
 | Enable state-space splitting | On = PLECS tries to divide the state-space model of a domain into independent parts, each computed and updated alone. Less work per step, good for real-time targets. |
 | Display state-space splitting | On = diagnostic messages show which components form each part after the split. Helps to place the Model Settings blocks (electrical, rotational, translational). |
 
@@ -145,7 +145,7 @@ _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/
 
 | Name | Description |
 | --- | --- |
-| Use floating-point data type for fixed-point signals | On = all fixed-point types become the floating-point type of the target. |
+| Use floating-point data type for fixed-point signals | On = all fixed-point types become the floating-point type of the target. Since PLECS 4.8. |
 
 _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/_
 
@@ -184,10 +184,10 @@ Severity controls per failure mode. Default action: `error` for most.
 
 | Name | Description |
 | --- | --- |
-| Division by zero | Action when a Product or Function block divides by zero: `ignore`, `warning` or `error`. Default in new models: `error`. Result is `±inf`, or `nan` for `0/0`, and can upset the blocks behind it. |
-| Datatype overflow | Action on a data type overflow: error, warning or none. Without an error, the overflow setting of the block decides the result. Block setting `Assert with error` gives an error in all cases. |
-| Datatype inheritance conflict | Permits less strict rules for data type inheritance. Default in new models: `error`. |
-| Continuous sample time conflict | Action on a continuous sample time conflict. Default in new models: `error`. |
+| Division by zero | Action when a Product or Function block divides by zero: `ignore`, `warning` or `error`. Default in new models: `error`. Result is `±inf`, or `nan` for `0/0`, and can upset the blocks behind it. Older models: `warning` (default changed in PLECS 3.7). |
+| Datatype overflow | Action on a data type overflow: error, warning or none. Without an error, the overflow setting of the block decides the result. Block setting `Assert with error` gives an error in all cases. Since PLECS 4.8. |
+| Datatype inheritance conflict | Permits less strict rules for data type inheritance. Default in new models: `error`. Older models: `warning`. Since PLECS 4.8. |
+| Continuous sample time conflict | Action on a continuous sample time conflict. Default in new models: `error`. Older models: `warning`. Since PLECS 4.8. |
 | Negative switch loss | Action on a negative switching loss value: error, warning or none. Without an error, the thermal model gets `0` in place of the negative value. |
 | Stiffness detection | DOPRI only. Warning or error when the model becomes stiff during the run, with advice to use RADAU. Reason: a non-stiff solver must keep its steps tiny on a stiff model to stay stable. |
 | Max. number of consecutive zero-crossings | Variable-step solvers only. Highest count of steps in sequence that each contain a discontinuity (zero-crossing). Above it, PLECS stops with an error that names the components. Without the limit, step size can shrink until the run seems to hang. `0` = check off. |
@@ -248,14 +248,14 @@ _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/
 | --- | --- |
 | Zero crossing detection disabled | Severity (`warning` or `error`) of the message that PLECS gives when Simulink zero-crossing detection is off or set to “Adaptive”. PLECS needs exact zero crossings for its switching times. Many consecutive zero crossings: do not change the detection. Usual cause is low accuracy with a stiff model. Reduce the relative tolerance from `1e-3` (default) to `1e-5` or `1e-6`, replace `ode45` with a stiff solver (example: `ode23tb`), and set `Solver reset method` to `Robust` where available. |
 | Number of consecutive gate signal changes | For a top-level Signal Inport set as gate signal. Such a signal must change at discrete instants only. More changes in consecutive steps than this count = error, sign of a faulty gate signal generator. `0` = check off. |
-| Division by zero | Action when a Product or Function block divides by zero: `ignore`, `warning` or `error`. Default in new models: `error`. Result is `±inf`, or `nan` for `0/0`, and can upset the blocks behind it. |
-| Datatype overflow | Action on a data type overflow: error, warning or none. Without an error, the overflow setting of the block decides the result. Block setting `Assert with error` gives an error in all cases. |
-| Datatype inheritance conflict | Permits less strict rules for data type inheritance. Default in new models: `error`. |
-| Continuous sample time conflict | Action on a continuous sample time conflict. Default in new models: `error`. |
+| Division by zero | Action when a Product or Function block divides by zero: `ignore`, `warning` or `error`. Default in new models: `error`. Result is `±inf`, or `nan` for `0/0`, and can upset the blocks behind it. Older models: `warning` (default changed in PLECS 3.7). |
+| Datatype overflow | Action on a data type overflow: error, warning or none. Without an error, the overflow setting of the block decides the result. Block setting `Assert with error` gives an error in all cases. Since PLECS 4.8. |
+| Datatype inheritance conflict | Permits less strict rules for data type inheritance. Default in new models: `error`. Older models: `warning`. Since PLECS 4.8. |
+| Continuous sample time conflict | Action on a continuous sample time conflict. Default in new models: `error`. Older models: `warning`. Since PLECS 4.8. |
 | Algebraic loop with state machines | Action when an algebraic loop contains a State Machine: `ignore`, `warning` or `error`. Default `error`. Risk: loop iterations run the state machine several times in one step. |
 | Negative switch loss | Action on a negative switching loss value: error, warning or none. Without an error, the thermal model gets `0` in place of the negative value. |
 | Assertion action | Global action for failed assertions. Default `use local settings` = action of each Assertion block. An assertion with local setting `ignore` stays ignored in all cases. Analyses and simulation scripts can disable part of the assertions. |
-| Use floating-point data type for fixed-point signals | On = all fixed-point types become the floating-point type of the target. |
+| Use floating-point data type for fixed-point signals | On = all fixed-point types become the floating-point type of the target. Since PLECS 4.8. |
 
 _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/_
 
@@ -294,7 +294,7 @@ _Source: https://docs.plexim.com/plecs/latest/using-plecs/simulation-parameters/
 | Name | Description |
 | --- | --- |
 | Use extended precision | On = state-space matrices computed with higher precision. Use it when PLECS reports a system matrix close to singular. |
-| Remove unused state-space outputs | On (default) = no output equations for meters that nothing uses. Turn it off if a script must extract the state-space matrices. |
+| Remove unused state-space outputs | On (default) = no output equations for meters that nothing uses. Turn it off if a script must extract the state-space matrices. Since PLECS 4.8, off by default in older models. |
 | Enable state-space splitting | On = PLECS tries to divide the state-space model of a domain into independent parts, each computed and updated alone. Less work per step, good for real-time targets. |
 | Display state-space splitting | On = diagnostic messages show which components form each part after the split. Helps to place the Model Settings blocks (electrical, rotational, translational). |
 

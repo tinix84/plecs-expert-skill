@@ -15,8 +15,8 @@ SPICE map: n/a (ideal-switch model). Closest analog: `M<name> d g s body NMOS` p
 | On-resistance | `R_on` in the on-state, in Ω. Default `0`. |
 | Initial conductivity | State at the start time. Zero = blocking, any other value = conducting. |
 | Thermal description | Data for switching loss, conduction loss and thermal equivalent circuit. Empty: loss follows from the drop `v_on = R_on * i`. |
-| Thermal interface resistance | `R_th` of the layer between case and heat sink, in K/W. Default `0`. |
-| Number of parallel devices | Number `N_p` of equal devices in parallel. Default `1`. Circuit equations keep one switch element. Parameters (thermal description, `R_th`, `R_on`) describe one device. Losses and other probes give the total of all devices. Each device carries `1/N_p` of the current, total loss = `N_p` × loss of one device, effective `R_on` and `R_th` = value / `N_p`. `N_p > 1` excludes vectorization: scalar parameters and scalar connections only. PLECS example model: “Thermal Modeling with Parallel Devices”. |
+| Thermal interface resistance | `R_th` of the layer between case and heat sink, in K/W. Default `0`. Since PLECS 4.6. |
+| Number of parallel devices | Number `N_p` of equal devices in parallel. Default `1`. Circuit equations keep one switch element. Parameters (thermal description, `R_th`, `R_on`) describe one device. Losses and other probes give the total of all devices. Each device carries `1/N_p` of the current, total loss = `N_p` × loss of one device, effective `R_on` and `R_th` = value / `N_p`. `N_p > 1` excludes vectorization: scalar parameters and scalar connections only. PLECS example model: “Thermal Modeling with Parallel Devices”. Since PLECS 5.0. |
 | Initial temperature | Junction temperature at the start time. Needs a device with internal thermal impedance. A thermal DC analysis sets the other thermal capacitances. Blank: all of them start from the external temperature. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/mosfet/_
@@ -60,7 +60,7 @@ SPICE map: n/a (ideal-switch model).
 | On-resistance | `R_on` in the on-state, in Ω. Default `0`. |
 | Initial conductivity | State at the start time. Zero = blocking, any other value = conducting. |
 | Thermal description | Data for switching loss, conduction loss and thermal equivalent circuit. Empty: loss follows from the drop `v_on = V_f + R_on * i`. |
-| Thermal interface resistance | `R_th` of the layer between case and heat sink, in K/W. Default `0`. |
+| Thermal interface resistance | `R_th` of the layer between case and heat sink, in K/W. Default `0`. Since PLECS 4.6. |
 | Initial temperature | Junction temperature at the start time. Needs a device with internal thermal impedance. A thermal DC analysis sets the other thermal capacitances. Blank: all of them start from the external temperature. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/igbt/_
@@ -102,8 +102,8 @@ SPICE map: `D<name> p n DMOD`.
 | Forward voltage | `V_f`: constant anode-cathode voltage added in the on-state, in V. Default `0`. |
 | On-resistance | `R_on` in the on-state, in Ω. Default `0`. |
 | Thermal description | Data for switching loss, conduction loss and thermal equivalent circuit. Empty: loss follows from the drop `v_on = V_f + R_on * i`. |
-| Thermal interface resistance | `R_th` of the layer between case and heat sink, in K/W. Default `0`. |
-| Number of parallel devices | Number `N_p` of equal devices in parallel. Default `1`. Circuit equations keep one switch element. Parameters (thermal description, `R_th`, `R_on`) describe one device. Losses and other probes give the total of all devices. Each device carries `1/N_p` of the current, total loss = `N_p` × loss of one device, effective `R_on` and `R_th` = value / `N_p`. `N_p > 1` excludes vectorization: scalar parameters and scalar connections only. PLECS example model: “Thermal Modeling with Parallel Devices”. |
+| Thermal interface resistance | `R_th` of the layer between case and heat sink, in K/W. Default `0`. Since PLECS 4.6. |
+| Number of parallel devices | Number `N_p` of equal devices in parallel. Default `1`. Circuit equations keep one switch element. Parameters (thermal description, `R_th`, `R_on`) describe one device. Losses and other probes give the total of all devices. Each device carries `1/N_p` of the current, total loss = `N_p` × loss of one device, effective `R_on` and `R_th` = value / `N_p`. `N_p > 1` excludes vectorization: scalar parameters and scalar connections only. PLECS example model: “Thermal Modeling with Parallel Devices”. Since PLECS 5.0. |
 | Initial temperature | Junction temperature at the start time. Needs a device with internal thermal impedance. A thermal DC analysis sets the other thermal capacitances. Blank: all of them start from the external temperature. |
 | Switch model (CPU code generation) | Switch model that the generated code uses. |
 | Fundamental grid frequency | Frequency at which open non-ideal switches get a higher series impedance, in Hz. Default `0`. |
