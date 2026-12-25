@@ -15,36 +15,17 @@ Output is a Markdown report on stdout. Exit code: 0 if no drift, 1 otherwise.
 """
 from __future__ import annotations
 
-import hashlib
 import inspect
 import json
 import sys
 from pathlib import Path
 
 MAINTAINER_DIR = Path(__file__).resolve().parent
-REPO_ROOT = MAINTAINER_DIR.parent
 MANIFEST_PATH = MAINTAINER_DIR / "manifest.json"
 
-# Reuse extraction logic from sync_tables to keep hashes consistent
+# The docs check lives in sync_tables, so both scripts give the same report
 sys.path.insert(0, str(MAINTAINER_DIR))
-from sync_tables import extract_tables, fetch  # noqa: E402
-
-
-def docs_drift(manifest: dict) -> list[str]:
-    issues: list[str] = []
-    for rel_file, entry in manifest["files"].items():
-        stored = entry.get("table_section_hashes", {})
-        for url in entry["source_urls"]:
-            try:
-                html = fetch(url)
-            except Exception as exc:
-                issues.append(f"- FETCH FAILED `{rel_file}` ← {url}: {exc}")
-                continue
-            for slug, body in extract_tables(html, url).items():
-                h = hashlib.sha256(body.encode("utf-8")).hexdigest()
-                if stored.get(slug) != h:
-                    issues.append(f"- DRIFT `{rel_file}` table `{slug}` (source: {url})")
-    return issues
+from sync_tables import docs_drift  # noqa: E402
 
 
 def pyplecs_snapshot() -> dict:

@@ -8,29 +8,29 @@ Wrapped in pyplecs: no.
 
 SPICE map: `V<name> p n SIN(0 {A} {f} 0 0 {phi_deg})`.
 
-<!-- BEGIN VERBATIM TABLE: acvoltagesource-parameters -->
+<!-- BEGIN TABLE: acvoltagesource-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Amplitude | The amplitude \(A\) of the voltage, in volts \((\mathrm{V})\) . The default is 1 . |
-| Frequency | The angular frequency \(\omega\) , in \(\left( \frac{\mathrm{rad}}{\mathrm{s}} \right)\) . The default is 2*pi*50 which corresponds to \(50\,\mathrm{Hz}\) . |
-| Phase | The phase shift \(\varphi\) , in radians. The default is 0 . |
+| Amplitude | Peak value `A`, in V. Default `1`. |
+| Frequency | Angular frequency `ω`, in rad/s. Default `2*pi*50` (= 50 Hz). |
+| Phase | Phase angle `φ`, in rad. Default `0`. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/acvoltagesource/_
 
-<!-- END VERBATIM TABLE: acvoltagesource-parameters -->
+<!-- END TABLE: acvoltagesource-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: acvoltagesource-probes -->
+<!-- BEGIN TABLE: acvoltagesource-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Source voltage | The source voltage in volts \((\mathrm{V})\) . |
-| Source current | The current flowing through the source, in amperes \((\mathrm{A})\) . |
-| Source power | The instantaneous output power of the source, in watts \((\mathrm{W})\) . |
+| Source voltage | Voltage of the source, in V. |
+| Source current | Current through the source, in A. |
+| Source power | Power that the source delivers at each instant, in W. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/acvoltagesource/_
 
-<!-- END VERBATIM TABLE: acvoltagesource-probes -->
+<!-- END TABLE: acvoltagesource-probes -->
 
 ### Notes
 - Frequency parameter is angular (rad/s), not Hz. Use `2*pi*f_hz` for Hz input.
@@ -44,27 +44,27 @@ Wrapped in pyplecs: no.
 
 SPICE map: `V<name> p n {V}`.
 
-<!-- BEGIN VERBATIM TABLE: dcvoltagesource-parameters -->
+<!-- BEGIN TABLE: dcvoltagesource-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Voltage | The magnitude of the constant voltage, in volts \((\mathrm{V})\) . This parameter may either be a scalar or a vector defining the width of the component. The default value is 1 . |
+| Voltage | Constant output, in V. Default `1`. Scalar, or vector whose length sets the block width. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/dcvoltagesource/_
 
-<!-- END VERBATIM TABLE: dcvoltagesource-parameters -->
+<!-- END TABLE: dcvoltagesource-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: dcvoltagesource-probes -->
+<!-- BEGIN TABLE: dcvoltagesource-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Source voltage | The source voltage in volts \((\mathrm{V})\) . |
-| Source current | The current flowing through the source, in amperes \((\mathrm{A})\) . |
-| Source power | The instantaneous output power of the source, in watts \((\mathrm{W})\) . |
+| Source voltage | Voltage of the source, in V. |
+| Source current | Current through the source, in A. |
+| Source power | Power that the source delivers at each instant, in W. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/dcvoltagesource/_
 
-<!-- END VERBATIM TABLE: dcvoltagesource-probes -->
+<!-- END TABLE: dcvoltagesource-probes -->
 
 ### Notes
 - Vector form widens component into n parallel scalar sources.
@@ -78,28 +78,28 @@ Wrapped in pyplecs: no.
 
 SPICE map: `B<name> p n V={signal}` (behavioral source).
 
-<!-- BEGIN VERBATIM TABLE: controlledvoltagesource-parameters -->
+<!-- BEGIN TABLE: controlledvoltagesource-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Discretization behavior | Specifies whether a zero-order hold or a first-order hold is applied to the input signal when the model is discretized. For details, see Physical Model Discretization . The option Non-causal zero-order hold applies a zero-order hold with the input signal value from the current simulation step instead of the previous one. This option can be used to compensate for a known delay of the input signal. |
-| Allow state-space inlining | For expert use only! When set to on and the input signal is a linear combination of electrical measurements, PLECS will eliminate the input variable from the state-space equations and substitute it with the corresponding output variables. The default is off . |
+| Discretization behavior | Hold applied to the control input once the model is discretized: zero-order or first-order. Third choice `Non-causal zero-order hold`: zero-order hold that takes the input of the present step, not of the step before. Compensates an input delay of known size. |
+| Allow state-space inlining | Expert option, `on` / `off`. Default `off`. `on`: an input that is a linear sum of electrical measurements is removed as a variable; the state-space equations use the measured outputs in its place. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/controlledvoltagesource/_
 
-<!-- END VERBATIM TABLE: controlledvoltagesource-parameters -->
+<!-- END TABLE: controlledvoltagesource-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: controlledvoltagesource-probes -->
+<!-- BEGIN TABLE: controlledvoltagesource-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Source voltage | The source voltage in volts \((\mathrm{V})\) . |
-| Source current | The current flowing through the source, in amperes \((\mathrm{A})\) . |
-| Source power | The instantaneous output power of the source, in watts \((\mathrm{W})\) . |
+| Source voltage | Voltage of the source, in V. |
+| Source current | Current through the source, in A. |
+| Source power | Power that the source delivers at each instant, in W. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/controlledvoltagesource/_
 
-<!-- END VERBATIM TABLE: controlledvoltagesource-probes -->
+<!-- END TABLE: controlledvoltagesource-probes -->
 
 ### Notes
 - Discretization sets ZOH vs FOH on input signal.
@@ -113,28 +113,28 @@ Wrapped in pyplecs: no.
 
 SPICE map: `B<name> p n I={signal}` (behavioral source).
 
-<!-- BEGIN VERBATIM TABLE: controlledcurrentsource-parameters -->
+<!-- BEGIN TABLE: controlledcurrentsource-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Discretization behavior | Specifies whether a zero-order hold or a first-order hold is applied to the input signal when the model is discretized. For details, see Physical Model Discretization . The option Non-causal zero-order hold applies a zero-order hold with the input signal value from the current simulation step instead of the previous one. This option can be used to compensate for a known delay of the input signal. |
-| Allow state-space inlining | For expert use only! When set to on and the input signal is a linear combination of electrical measurements, PLECS will eliminate the input variable from the state-space equations and substitute it with the corresponding output variables. The default is off . |
+| Discretization behavior | Hold applied to the control input once the model is discretized: zero-order or first-order. Third choice `Non-causal zero-order hold`: zero-order hold that takes the input of the present step, not of the step before. Compensates an input delay of known size. |
+| Allow state-space inlining | Expert option, `on` / `off`. Default `off`. `on`: an input that is a linear sum of electrical measurements is removed as a variable; the state-space equations use the measured outputs in its place. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/controlledcurrentsource/_
 
-<!-- END VERBATIM TABLE: controlledcurrentsource-parameters -->
+<!-- END TABLE: controlledcurrentsource-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: controlledcurrentsource-probes -->
+<!-- BEGIN TABLE: controlledcurrentsource-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Source current | The source current in amperes \((\mathrm{A})\) . |
-| Source voltage | The voltage measured across the source, in volts \((\mathrm{V})\) . |
-| Source power | The instantaneous output power of the source, in watts \((\mathrm{W})\) . |
+| Source current | Current of the source, in A. |
+| Source voltage | Voltage between the source terminals, in V. |
+| Source power | Power that the source delivers at each instant, in W. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/controlledcurrentsource/_
 
-<!-- END VERBATIM TABLE: controlledcurrentsource-probes -->
+<!-- END TABLE: controlledcurrentsource-probes -->
 
 ### Notes
 - Same discretization options as controlled voltage source.

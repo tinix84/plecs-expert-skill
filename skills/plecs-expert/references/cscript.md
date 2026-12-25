@@ -8,43 +8,43 @@ Wrapped in pyplecs: no.
 
 The PLECS C-Script API exposes these macros to the user code. R = read-only, W = write-only, R/W = read-write.
 
-<!-- BEGIN VERBATIM TABLE: c-scripts-table-0 -->
+<!-- BEGIN TABLE: c-scripts-table-0 -->
 
 | Macro | Type | Access | Description |
 | --- | --- | --- | --- |
-| NumInputTerminals | int | R | Returns the number of input terminals. |
-| NumOutputTerminals | int | R | Returns the number of output terminals. |
-| NumInputSignals ( int i ) | int | R | Returns the number of elements (i.e. the width) of the signal connected to the i th input terminal. |
-| NumOutputSignals ( int i ) | int | R | Returns the number of elements (i.e. the width) of the signal connected to the i th output terminal. |
-| NumContStates | int | R | Returns the number of continuous states. |
-| NumDiscStates | int | R | Returns the number of discrete states. |
-| NumZCSignals | int | R | Returns the number of zero-crossing signals. |
-| NumParameters | int | R | Returns the number of user parameters. |
-| CurrentTime | double | R | Returns the current simulation time (resp. the simulation start time during the start function call). |
-| NumSampleTime | int | R | Returns the number of sample times. |
-| SampleTimePeriod ( int i ) | int | R | Returns the period of the i th sample time. |
-| SampleTimeOffset ( int i ) | int | R | Returns the offset of the i th sample time. |
-| IsMajorStep | int | R | Returns 1 during major time steps, else 0 . |
-| IsSampleHit ( int i ) | int | R | Returns 1 if the i th sample time currently has a hit, else 0 . |
-| NextSampleHit | double | R/W | Specifies the next simulation time when the block should be executed. This is relevant only for blocks that have registered a discrete-variable sample time. |
-| InputSignal ( int i , int j ) | double | R | Returns the value of the j th element of the i th input signal terminal. See the C-Script block for information on how to increase the default number of input signal terminals. |
-| OutputSignal ( int i , int j ) | double | R/W | Provides access to the value of the j th element of the i th output signal terminal. See the C-Script block for information on how to increase the default number of output signal terminals. Output signals may only be changed during the output function call. |
-| ContState ( int i ) | double | R/W | Provides access to the value of the i th continuous state. Continuous state variables may not be changed during minor time steps. |
-| ContDeriv ( int i ) | double | R/W | Provides access to the derivative of the i th continuous state. |
-| DiscState ( int i ) | double | R/W | Provides access to the value of the i th discrete state. Discrete state variables may not be changed during minor time steps. |
-| ZCSignal ( int i ) | double | R/W | Provides access to the i th zero-crossing signal. |
-| ParamNumDims ( int i ) | int | R | Returns the number of dimensions of the i th user parameter. |
-| ParamDim ( int i , int j ) | int | R | Returns the j th dimension of the i th user parameter. |
-| ParamRealData ( int i , int j ) | double | R | Returns the value of the j th element of the i th user parameter. The index j is a linear index into the parameter elements. Indices into multi-dimensional arrays must be calculated using the information provided by the ParamNumDims and ParamDim macros. If the parameter is a string, this macro will produce a runtime error or an access violation if runtime checks are disabled. |
-| ParamStringData ( int i ) | char* | R | Returns a pointer to a UTF-8 encoded, null-terminated C string that represents the i th user parameter. If the parameter is not a string, this macro will produce a runtime error or returns NULL if runtime checks are disabled. |
-| WriteCustomStateDouble ( double val ) WriteCustomStateInt ( int val ) WriteCustomStateData ( void * data , int len ) | void void void | W | Write a custom state of type double, int or custom data with len number of bytes. Use multiple calls for multiple values. |
-| ReadCustomStateDouble () ReadCustomStateInt () ReadCustomStateData ( void * data , int len ) | double int void | R | Read a custom state of type double, int or custom data with len number of bytes. Use multiple calls for multiple values. |
-| SetErrorMessage ( char * msg ) | void | W | Use this macro to report errors that occur in your code. The simulation will be terminated after the current simulation step. In general, this macro should be followed by a return statement. The pointer msg must point to static memory. |
-| SetWarningMessage ( char * msg ) | void | W | Use this macro to report warnings. The warning status is reset as soon as the current C-Script function returns, so you do not need to reset it manually. The pointer msg must point to static memory. |
+| NumInputTerminals | int | R | Count of input terminals. |
+| NumOutputTerminals | int | R | Count of output terminals. |
+| NumInputSignals ( int i ) | int | R | Width (element count) of the signal at input terminal `i`. |
+| NumOutputSignals ( int i ) | int | R | Width (element count) of the signal at output terminal `i`. |
+| NumContStates | int | R | Count of continuous states. |
+| NumDiscStates | int | R | Count of discrete states. |
+| NumZCSignals | int | R | Count of zero-crossing signals. |
+| NumParameters | int | R | Count of user parameters. |
+| CurrentTime | double | R | Simulation time now. Inside the start function: start time of the simulation. |
+| NumSampleTime | int | R | Count of sample times. |
+| SampleTimePeriod ( int i ) | int | R | Period of sample time `i`. |
+| SampleTimeOffset ( int i ) | int | R | Offset of sample time `i`. |
+| IsMajorStep | int | R | `1` in a major time step, `0` in a minor one. |
+| IsSampleHit ( int i ) | int | R | `1` when sample time `i` has a hit now, otherwise `0`. |
+| NextSampleHit | double | R/W | Set this to the time of the next block execution. Works only with a registered discrete-variable sample time. |
+| InputSignal ( int i , int j ) | double | R | Element `j` of input terminal `i`. More terminals than the default: set the count in the C-Script block. |
+| OutputSignal ( int i , int j ) | double | R/W | Element `j` of output terminal `i`. Write it only in the output function. More terminals than the default: set the count in the C-Script block. |
+| ContState ( int i ) | double | R/W | Continuous state `i`. Do not write it in minor time steps. |
+| ContDeriv ( int i ) | double | R/W | Time derivative of continuous state `i`. |
+| DiscState ( int i ) | double | R/W | Discrete state `i`. Do not write it in minor time steps. |
+| ZCSignal ( int i ) | double | R/W | Zero-crossing signal `i`. |
+| ParamNumDims ( int i ) | int | R | Count of dimensions of user parameter `i`. |
+| ParamDim ( int i , int j ) | int | R | Size of dimension `j` of user parameter `i`. |
+| ParamRealData ( int i , int j ) | double | R | Element `j` of user parameter `i`. `j` is a linear index: for arrays with more dimensions, compute it from `ParamNumDims` and `ParamDim`. On a string parameter: runtime error, or access violation when runtime checks are off. |
+| ParamStringData ( int i ) | char* | R | Pointer to user parameter `i` as C string (UTF-8, null-terminated). On a parameter that is not a string: runtime error, or `NULL` when runtime checks are off. |
+| WriteCustomStateDouble ( double val ) WriteCustomStateInt ( int val ) WriteCustomStateData ( void * data , int len ) | void void void | W | Saves one custom state: `double`, `int`, or `len` bytes of raw data. One call per value. |
+| ReadCustomStateDouble () ReadCustomStateInt () ReadCustomStateData ( void * data , int len ) | double int void | R | Restores one custom state: `double`, `int`, or `len` bytes of raw data. One call per value. |
+| SetErrorMessage ( char * msg ) | void | W | Reports an error from user code. PLECS stops after the present step. Put `return` directly after it. `msg` must be static memory. |
+| SetWarningMessage ( char * msg ) | void | W | Reports a warning from user code. PLECS clears it when the present C-Script function returns, no manual reset. `msg` must be static memory. |
 
 _Source: https://docs.plexim.com/plecs/latest/c-scripts/_
 
-<!-- END VERBATIM TABLE: c-scripts-table-0 -->
+<!-- END TABLE: c-scripts-table-0 -->
 
 ### Notes
 - `OutputSignal` writes are only valid inside the output function call. Other phases see them as read-only.

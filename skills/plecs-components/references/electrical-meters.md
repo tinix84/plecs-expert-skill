@@ -8,15 +8,15 @@ Wrapped in pyplecs: no.
 
 SPICE map: n/a (PLECS-specific instrumentation).
 
-<!-- BEGIN VERBATIM TABLE: voltmeter-probes -->
+<!-- BEGIN TABLE: voltmeter-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Measured voltage | The measured voltage in volts \((\mathrm{V})\) . |
+| Measured voltage | Meter reading, in V. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/voltmeter/_
 
-<!-- END VERBATIM TABLE: voltmeter-probes -->
+<!-- END TABLE: voltmeter-probes -->
 
 ### Notes
 - No parameters. Outputs control-domain signal.
@@ -30,15 +30,15 @@ Wrapped in pyplecs: no.
 
 SPICE map: n/a (PLECS-specific instrumentation).
 
-<!-- BEGIN VERBATIM TABLE: ammeter-probes -->
+<!-- BEGIN TABLE: ammeter-probes -->
 
 | Probe signal | Description |
 | --- | --- |
-| Measured current | The measured current in amperes ( \(\mathrm{A}\) ). |
+| Measured current | Meter reading, in A. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/ammeter/_
 
-<!-- END VERBATIM TABLE: ammeter-probes -->
+<!-- END TABLE: ammeter-probes -->
 
 ### Notes
 - Inserts in series. Acts as a zero-impedance branch.
@@ -52,42 +52,42 @@ Wrapped in pyplecs: no (data extraction goes through PlecsProbe + datastream RPC
 
 SPICE map: n/a (PLECS-specific instrumentation).
 
-<!-- BEGIN VERBATIM TABLE: scope-scope-setup -->
+<!-- BEGIN TABLE: scope-scope-setup -->
 
 | Name | Description |
 | --- | --- |
-| Number of plots | This parameter specifies the number of plots shown in the scope window. Each plot corresponds to a terminal on the outside of the block. For each plot, a tab is displayed in the lower part of the dialog where the plot settings can be edited. |
-| Sample time | A scalar specifying the sampling period or a two-element vector specifying the sampling period and offset, in seconds \((\mathrm{s})\) , used to sample the input signals. The default is -1 (inherited). Other valid settings are 0 (continuous) or a valid fixed-step discrete sample time pair. See also section Sample Times . |
-| Limit samples | If this option is selected, the PLECS scope will only save the last \(n\) sample values during a simulation. It can be used in long simulations to limit the amount of memory that is used by PLECS. If the option is unchecked, all sample values are stored in memory. |
+| Number of plots | Count of plots in the window. One input terminal and one settings tab per plot. |
+| Sample time | Sampling of the inputs, in s. Period, or `[period offset]`. Default `-1` = inherited. `0` = continuous. Otherwise a valid discrete fixed-step pair. |
+| Limit samples | On: scope keeps only the newest n samples, which caps memory in long runs. Off: scope keeps all samples. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/scope/_
 
-<!-- END VERBATIM TABLE: scope-scope-setup -->
+<!-- END TABLE: scope-scope-setup -->
 
-<!-- BEGIN VERBATIM TABLE: scope-time-axis-parameters -->
+<!-- BEGIN TABLE: scope-time-axis-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Display time axis | The time axis is either shown underneath each plot or underneath the last plot only. |
-| Time axis label | The time axis label is shown below the time axis in the scope. |
-| Time range | The time range value determines the initial time range that is displayed in the scope, in seconds \((\mathrm{s})\) . If set to auto , the simulation time range is used. |
-| Scrolling mode | The scrolling mode determines the way in which the x-axis is scrolled if during a simulation the current simulation time goes beyond the right x-axis limit. In the paged mode, the plots are cleared when the simulation time reaches the right limit and the x-axis is scrolled by one full x-axis span, i.e. the former right limit becomes the new left limit. In the continuous mode, the plots are continuously scrolled so that new data is always drawn at the right plot border. Note that this mode may affect runtime performance as it causes frequent updates of relatively large screen areas. |
+| Display time axis | Place of the time axis: below every plot, or below the bottom plot only. |
+| Time axis label | Text below the time axis. |
+| Time range | Width of the time window at the start, in s. `auto` = full simulation time range. |
+| Scrolling mode | What happens when the time passes the right edge. `paged`: plots clear and the axis jumps by one full window, so the old right edge becomes the left edge. `continuous`: curves move left all the time and new data appears at the right edge. Continuous mode redraws large areas often and can slow the simulation. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/scope/_
 
-<!-- END VERBATIM TABLE: scope-time-axis-parameters -->
+<!-- END TABLE: scope-time-axis-parameters -->
 
-<!-- BEGIN VERBATIM TABLE: scope-individual-plot-parameters -->
+<!-- BEGIN TABLE: scope-individual-plot-parameters -->
 
 | Name | Description |
 | --- | --- |
-| Title | The name which is displayed above the plot. |
-| Axis label | The axis label is displayed on the left of the y-axis. |
-| Y-limits | The initial lower and upper bound of the y-axis. If set to auto , the y-axis limits are automatically chosen based on the minimum and maximum curve value in the visible time range. If you check the Keep baseline option, the limits are chosen so that the specified baseline value is always included. |
+| Title | Heading above the plot. |
+| Axis label | Text left of the y-axis. |
+| Y-limits | Lower and upper y limit at the start. `auto` = fit to the minimum and maximum of the curves in view. `Keep baseline` = the automatic range always contains the given baseline value. |
 
 _Source: https://docs.plexim.com/plecs/latest/components-by-category/scope/_
 
-<!-- END VERBATIM TABLE: scope-individual-plot-parameters -->
+<!-- END TABLE: scope-individual-plot-parameters -->
 
 ### Notes
 - Sample time -1 = inherit. 0 = continuous. Pair of [Tp Toff] = discrete.
