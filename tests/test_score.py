@@ -136,7 +136,9 @@ def test_overlength_direct_wire_is_counted():
 
     result = score.score(sheet.model("long"), nl, max_wire=100)
 
+    assert score.WEIGHTS["overlength_wires"] == 5
     assert result["counts"]["overlength_wires"] == 1
+    assert result["weighted_total"] == 5
     assert not result["accepted"]
 
 
