@@ -99,6 +99,14 @@ def _port_roles(kind, params, shape, component=None):
 def _port_normal(shape, terminal):
     x0, y0, x1, y1 = shape.box
     x, y = terminal
+    # A terminal on one edge, or beyond it as on a Subsystem output, faces that side.
+    # This is valid for signal blocks only. A one-sided power symbol, such as Inductor,
+    # has its lead along an edge, but _validate rejects power symbols.
+    sides = [normal for normal, reached in (((1, 0), x >= x1), ((-1, 0), x <= x0),
+                                            ((0, 1), y >= y1), ((0, -1), y <= y0)) if reached]
+    if len(sides) == 1:
+        return sides[0]
+    # On a corner or inside the box, the larger offset to the centre decides.
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     dx, dy = x - cx, y - cy
     if abs(dx) >= abs(dy):
