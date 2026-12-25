@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate a PLECS model that shows every calibrated block in every orientation.
 
-Print the model once to a vector PDF from PLECS; `extract_geometry.py` then reads
-symbol boxes and terminal points from the PDF into `geometry.json`.
+Export the model as SVG from PLECS, or print it to a vector PDF; `extract_geometry.py` then
+reads symbol boxes and terminal points from that file into `geometry.json`.
 
 Each block type gets one row:
   - 8 orientation cells: Direction right/down/left/up x Flipped off/on, nothing connected.

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Read symbol boxes and terminal positions from a printed calibration sheet.
+"""Read symbol boxes and terminal positions from an exported or printed calibration sheet.
 
-    python extract_geometry.py build/calibration.pdf build/calibration_index.json \
+    python extract_geometry.py build/calibration.svg build/calibration_index.json \
         --out ../../skills/plecs-layout/scripts/geometry.json --plecs-version 4.9
 
 Use --base to add the blocks of the detail sheet to the table of the full sheet.
 Needs PyMuPDF (maintainer tool only; the skills themselves use the standard library).
 
 Method:
-  1. Map PDF points to schematic coordinates with the two fiducial wires.
+  1. Map the points of the SVG export or PDF print to schematic coordinates with the two
+     fiducial wires. The SVG export is exact. The PDF print rounds positions.
   2. In each orientation cell (nothing connected), take the symbol box from all
      drawings, electrical terminals from the small circles PLECS draws on open
      terminals, and signal terminals from the outer end of the green port markers.
@@ -35,12 +36,16 @@ GRID = 5
 RIGID_SPREAD = 4           # orientations of a rigid block agree within 2.6 px, others differ by 5 or more
 WINDOW = (65, 75)          # half-size of a cell's window, schematic px
 MARKER_MAX = 10            # terminal circles and port markers are smaller than this
+LINE_MAX = 0.5             # a line in the SVG export has no width, so it is a lead and not a marker
 DOT_MAX = 4                # the dot next to terminal 1 of some blocks is smaller than this
-GREEN = (0.0, 0.698, 0.0)  # PLECS signal port colour in print
+GREEN = (0.0, 0.698, 0.0)  # PLECS signal port colour
+# The port colour of a commented-out block, in the PDF print and in the SVG export. The template
+# of ToFile is such a block.
+GREENS = (GREEN, (0.702, 0.910, 0.702), (0.639, 0.745, 0.639))
+DISCS = ((1.0, 1.0, 1.0), (0.753, 0.753, 0.753))  # an open electrical terminal in the PDF and the SVG
 INTERNAL_PORTS = {"SignalMux", "SignalDemux"}  # the input arrows can lie inside the narrow bar
 # Blocks with markers so close together that only the larger scale of the detail sheet shows them.
 DETAIL_ONLY = {"ThreePhaseMeter", "SignalSwitch"}
-BLACK_PORTS = {"ToFile"}                       # the port arrow is black, not green
 
 
 def near(a, b, tol=0.02):
@@ -120,7 +125,7 @@ def extent(rects):
             max(r[2] for r in rects), max(r[3] for r in rects))
 
 
-def classify(items, symbol_box=None, internal_ports=False, black_ports=False):
+def classify(items, symbol_box=None, internal_ports=False):
     """Split a cell's drawings into symbol parts, terminal circles, signal port markers, and
     the outline that separates the port markers from the symbol parts.
 
@@ -131,11 +136,12 @@ def classify(items, symbol_box=None, internal_ports=False, black_ports=False):
         w, h = r[2] - r[0], r[3] - r[1]
         kinds = {i[0] for i in d["items"]}
         fill = d.get("fill")
-        green = bool(fill) and near(fill, GREEN)
-        if (green or black_ports) and max(w, h) < MARKER_MAX:
+        colour = fill or d.get("color")   # the SVG export keeps lines, which have no fill
+        green = bool(colour) and any(near(colour, g) for g in GREENS)
+        if green and LINE_MAX < min(w, h) and max(w, h) < MARKER_MAX:
             ports.append(r)
-        elif "c" in kinds and max(w, h) < MARKER_MAX and fill and near(fill, (1, 1, 1)):
-            circles.append(r)   # open electrical terminal: PLECS prints a small white disc
+        elif "c" in kinds and max(w, h) < MARKER_MAX and fill and any(near(fill, c) for c in DISCS):
+            circles.append(r)   # open electrical terminal: PLECS draws a small light disc
         elif "c" in kinds and max(w, h) < MARKER_MAX:
             continue            # the disc's black outline, sometimes fused with the lead line
         else:
@@ -276,7 +282,7 @@ def map_terminals(named, measured, orientation):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("pdf", type=Path)
+    ap.add_argument("sheet", type=Path, help="SVG export or PDF print of the calibration model")
     ap.add_argument("index", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--plecs-version", required=True)
@@ -289,7 +295,7 @@ def main(argv=None):
         if base_table["plecs_version"] != args.plecs_version:
             ap.error(f"{args.base} is for PLECS {base_table['plecs_version']}, not {args.plecs_version}")
 
-    page = pymupdf.open(args.pdf)[0]
+    page = pymupdf.open(args.sheet)[0]
     drawings = page.get_drawings()
     idx = json.loads(args.index.read_text(encoding="utf-8"))
     f0, f1 = idx["fiducials"]
@@ -324,10 +330,10 @@ def main(argv=None):
         if kind in DETAIL_ONLY and not idx.get("detail"):
             notes.append(f"{kind}: not read here, use the detail sheet")
             continue
-        ports_as = {"internal_ports": kind in INTERNAL_PORTS, "black_ports": kind in BLACK_PORTS}
+        internal = kind in INTERNAL_PORTS
         measured = {}
         for o, c in g["orient"].items():
-            body, circles, ports, _ = classify(cell_items(placed, c["position"]), **ports_as)
+            body, circles, ports, _ = classify(cell_items(placed, c["position"]), internal_ports=internal)
             allr = body + circles + ports
             if not allr:
                 problems.append(f"{kind}/{variant} {o}: nothing drawn")
@@ -342,13 +348,13 @@ def main(argv=None):
             continue
         named = {}
         bc = g["orient"]["right/off"]
-        bbody, bcirc, bport, bbox = classify(cell_items(placed, bc["position"]), **ports_as)
+        bbody, bcirc, bport, bbox = classify(cell_items(placed, bc["position"]), internal_ports=internal)
         base_markers = marker_keys(bcirc, bport)
         base_pts = terminal_points(bcirc, bport, bbody)
         for num, c in sorted(g["numbered"].items()):
             items = cell_items(placed, c["position"],
                                exclude=[tuple(c["numbered"]["partner_position"])])
-            _, ncirc, nport, _ = classify(items, bbox, **ports_as)
+            _, ncirc, nport, _ = classify(items, bbox, internal_ports=internal)
             now = marker_keys(ncirc, nport)
             # a connected terminal loses its open-terminal disc, or (signal ports) its arrow changes
             # shape; disc sizes vary with print quantisation, so only port sizes are compared
