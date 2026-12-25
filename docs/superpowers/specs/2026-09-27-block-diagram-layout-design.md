@@ -11,7 +11,7 @@ retained, so visual acceptance and text-estimate calibration remain unverified. 
 now supports explicit `Frame` and ordered `Terminal Position` records for the verified
 `Direction up` / `Flipped off` form, based on PLECS's `enabled_subsystem.plecs` fixture; GUI
 capture and screen-scale calibration remain unverified. The separate power-stage milestone and
-Riello project retrofit are not part of this implementation.
+client project retrofit are not part of this implementation.
 
 ## Goal
 
@@ -26,10 +26,10 @@ They stay on the phase-1 list for later.
 ## Users and success
 
 - The `plecs-layout` skill, used by any Agent-Skills client, to draw new controller sheets.
-- The Riello milestone-3 generators (`plant_trace.py` and the other unit-test builders), which
+- The milestone-3 generators of a client project (`plant_trace.py` and the other unit-test builders), which
   today place From blocks by hand at fixed coordinates.
 
-Success: the retrofitted Riello fixture scores 0, previews clean, simulates in PLECS, and the
+Success: the retrofitted client fixture scores 0, previews clean, simulates in PLECS, and the
 milestone-3 comparison against the stored baseline passes unchanged.
 
 ## 1. Placement grid
@@ -115,9 +115,9 @@ occupied area and optional displacement. `accepted` requires zero weighted score
 supported geometry, equivalent connectivity and no unresolved routing or tags. Tests assert score
 0 for the accepted synthetic controller; faulty and unsupported layouts stay rejected.
 
-## 5. Proof on Riello
+## 5. Proof on a client project
 
-The approved Riello retrofit remains a separate project task. This public repository contains an
+The approved client retrofit remains a separate project task. This public repository contains an
 authored synthetic C-Script controller. Its integration test loads and simulates it when PLECS
 XML-RPC is running; a skipped integration test does not count as verification.
 
@@ -138,4 +138,4 @@ XML-RPC is running; a skipped integration test does not count as verification.
 - Integration (skipped without PLECS): a test loads the synthetic controller and compares its
   final output to 1.0 with `1e-6` absolute tolerance. Unit tests or skipped integration tests do
   not prove actual PLECS behavior.
-- Riello (local): milestone-3 fixture retrofit as in section 5.
+- Client project (local): milestone-3 fixture retrofit as in section 5.
