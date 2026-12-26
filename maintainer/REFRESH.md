@@ -52,7 +52,7 @@ json.dump(m, open('maintainer/manifest.json','w'), indent=2)
 
 ## 5. Bump version pin
 
-Edit `maintainer/manifest.json`'s `plecs_version_pinned` if PLECS minor changed.
+Edit `maintainer/manifest.json`'s `plecs_version_pinned` if PLECS minor changed. Then calibrate the block geometry for that version: [geometry/CONTEXT.md](geometry/CONTEXT.md).
 
 ## 6. Verify + commit
 

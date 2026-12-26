@@ -274,6 +274,36 @@ def test_two_input_product_and_scope_inputs_are_20_px_from_the_centre(kind, para
                for x, y in expected)
 
 
+# Terminals in right/off, measured on the detail sheet of PLECS 4.9.
+DETAIL_TERMINALS = [
+    ("ThreePhaseMeter", {}, {"1": (10, -15), "2": (0, -15), "3": (-10, -15),
+                             "4": (10, 15), "5": (0, 15), "6": (-10, 15),
+                             "7": (20, -5), "8": (20, 5), "9": (-20, 0)}),
+    ("ToFile", {}, {"1": (-25, 0)}),
+    ("SignalSwitch", {}, {"1": (20, 0), "2": (-20, -5), "3": (-20, 5), "4": (0, -20)}),
+    ("RelationalOperator", {}, {"1": (-20, -5), "2": (-20, 5), "3": (20, 0)}),
+    ("TriangleGenerator", {}, {"1": (20, 0)}),
+    ("Scope", {"@Axes": "4"}, {"1": (15, -20), "2": (5, -20), "3": (-5, -20), "4": (-15, -20)}),
+    ("CScript", {"NumInputs": "[1 1]", "NumOutputs": "[1 1]"},
+     {"1": (5, -35), "2": (-5, -35), "3": (5, 35), "4": (-5, 35)}),
+    ("CScript", {"NumInputs": "[1 1 1 1]", "NumOutputs": "[1 1]"},
+     {"1": (15, -35), "2": (5, -35), "3": (-5, -35), "4": (-15, -35), "5": (5, 35), "6": (-5, 35)}),
+]
+
+
+@pytest.mark.parametrize("orientation", ORIENTATIONS)
+@pytest.mark.parametrize(("kind", "params", "terminals"), DETAIL_TERMINALS)
+def test_blocks_of_the_detail_sheet_have_all_terminals_in_every_orientation(kind, params, terminals, orientation):
+    direction, flip = orientation.split("/")
+
+    shape = geometry.shape(kind, (0, 0), direction, flip == "on", params)
+
+    assert shape.measured
+    assert shape.terminals == {n: _rotated(p, direction, flip == "on") for n, p in terminals.items()}
+    x0, y0, x1, y1 = shape.box
+    assert all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in shape.terminals.values())
+
+
 def _extractor():
     pytest.importorskip("pymupdf", reason="maintainer dependency of the extractor")
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "maintainer/geometry"))
@@ -309,3 +339,93 @@ def test_extractor_keeps_the_measured_points_of_a_block_that_does_not_rotate_rig
         return {o: _printed(o, [(level if o[0] in "rl" else upright, y, "sig")]) for o in ORIENTATIONS}
 
     assert _extractor().snap_orientations(cells(-19.6, -15.4, 4.7)) == cells(-20, -15, 5)
+
+
+GREEN, BLACK, WHITE = (0.0, 0.698, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)
+FRAME = (-15, -15, 15, 15)
+
+
+def _drawing(box, fill=BLACK, ops="llll"):
+    """A printed path as the extractor sees it: its PyMuPDF record and its box."""
+    return {"fill": fill, "items": [(op,) for op in ops]}, box
+
+
+def test_extractor_does_not_let_the_first_terminal_dot_enlarge_the_outline():
+    # At a small print scale the round dot next to terminal 1 has straight lines only. It lies
+    # outside the port arrows, so as a part of the outline it would hide them.
+    arrow = (1, -19, 10, -14)
+    items = [_drawing(FRAME), _drawing((8, -21, 11, -18), ops="lllll"), _drawing(arrow, GREEN)]
+
+    assert _extractor().classify(items)[2] == [arrow]
+
+
+def test_extractor_does_not_let_green_symbol_graphics_enlarge_the_outline():
+    # The green waveform of a Triangle Generator reaches to the tip of the output arrow.
+    arrow = (14, -3, 19, 3)
+    items = [_drawing(FRAME), _drawing((-12, -10, 19, 10), GREEN), _drawing(arrow, GREEN)]
+
+    assert _extractor().classify(items)[2] == [arrow]
+
+
+def test_extractor_reads_signal_switch_contacts_as_graphics_and_arrows_as_ports():
+    contacts = [(9, 0, 15, 2), (-15, -5, -10, -3)]
+    arrows = [(14, -3, 19, 3), (-19, -9, -14, -2), (-19, 2, -14, 9), (-3, -19, 4, -14)]
+    items = [_drawing(FRAME), *(_drawing(r, GREEN) for r in contacts + arrows)]
+
+    body, _, ports, _ = _extractor().classify(items)
+
+    assert ports == arrows
+    assert body == [FRAME, *contacts]
+
+
+@pytest.mark.parametrize("dimmed", [(0.702, 0.910, 0.702), (0.639, 0.745, 0.639)])
+def test_extractor_reads_the_port_arrow_of_a_disabled_block(dimmed):
+    # PLECS draws a commented-out block in dimmed colours. The first value is from the PDF print,
+    # the second from the SVG export.
+    arrow = (-24, -3, -19, 4)
+    items = [_drawing((-20, -10, 20, 10), (0.7, 0.7, 0.7)), _drawing(arrow, dimmed)]
+
+    assert _extractor().classify(items)[2] == [arrow]
+
+
+def test_extractor_reads_the_stroked_markers_of_an_svg_export():
+    # The print turns every line into a filled shape. The SVG export keeps the port arrows as
+    # green lines, and fills the disc of an open electrical terminal with light grey.
+    arrow, disc = (15, -3, 19, 3), (-22, -2, -18, 2)
+    items = [({"fill": None, "color": BLACK, "items": [("l",)] * 4}, FRAME),
+             ({"fill": None, "color": GREEN, "items": [("l",)] * 2}, arrow),
+             ({"fill": (0.753, 0.753, 0.753), "color": BLACK, "items": [("c",)] * 4}, disc)]
+
+    body, circles, ports, _ = _extractor().classify(items)
+
+    assert (body, circles, ports) == ([FRAME], [disc], [arrow])
+
+
+def test_extractor_does_not_merge_a_signal_lead_line_with_its_port_arrow():
+    # The green leads of a Three-Phase Meter are shorter than a marker, and they end in the arrow.
+    lead, arrow = (10, -5, 18, -5), (15, -8, 19, -2)
+    items = [_drawing((-15, -15, 12, 15)), _drawing(lead, GREEN, "l"), _drawing(arrow, GREEN, "ll")]
+
+    body, _, ports, _ = _extractor().classify(items)
+
+    assert ports == [arrow]
+    assert lead in body
+
+
+@pytest.mark.parametrize("scale", [0.07, 0.28])
+def test_extractor_finds_the_fiducial_corners_at_any_print_scale(scale):
+    pymupdf = pytest.importorskip("pymupdf", reason="maintainer dependency of the extractor")
+
+    def line(x0, y0, x1, y1):
+        return {"rect": pymupdf.Rect(*(v * scale for v in (x0, y0, x1, y1)))}
+
+    corners = [(100, 100), (2100, 2600)]
+    drawings = [line(1000, 1000, 1060, 1001)]   # a 60 px wire in a cell must not be taken
+    for x, y in corners:
+        drawings += [line(x, y, x + 60, y + 1), line(x, y, x + 1, y + 40),
+                     line(x - 50, y + 90, x - 30, y + 91), line(x + 70, y + 90, x + 90, y + 91)]
+
+    found = _extractor().find_fiducials(drawings, corners)
+
+    for point, corner in zip(found, corners):
+        assert point == pytest.approx([v * scale for v in corner], abs=1e-3)

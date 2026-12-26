@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Generate a PLECS model that shows every calibrated block in every orientation.
 
-Print the model once to a vector PDF from PLECS; `extract_geometry.py` then reads
-symbol boxes and terminal points from the PDF into `geometry.json`.
+Export the model as SVG from PLECS, or print it to a vector PDF; `extract_geometry.py` then
+reads symbol boxes and terminal points from that file into `geometry.json`.
 
 Each block type gets one row:
   - 8 orientation cells: Direction right/down/left/up x Flipped off/on, nothing connected.
   - one numbering cell per terminal (Direction right, not flipped) where only that
     terminal is wired to a small partner block, so the wire identifies the terminal.
+
+With --detail, the sheet shows only the blocks with small or crowded port markers.
 
 Block templates (parameter sets) are copied from the Plexim demos of the local PLECS
 install, so no Plexim content is stored in this repository.
@@ -32,6 +34,8 @@ PITCH_X = 140  # cell spacing; larger than any calibrated symbol
 PITCH_Y = 160
 PARTNER_OFFSET = 70  # partner block sits this far from the calibrated block
 FIDUCIAL = 60        # length of the fiducial top edge
+DETAIL_PITCH = 200   # wider cells, so that no wire passes through a neighbouring cell
+DETAIL_COLUMNS = 9   # makes the detail sheet about as high and wide as a page
 
 # Types to calibrate, with parameter variants for blocks whose size depends on them.
 # (type, variant label, {parameter: value}); a key starting with "@" is a top-level field.
@@ -62,6 +66,13 @@ TYPES = [
     ("CScript", "2in2out", {"NumInputs": "[1 1]", "NumOutputs": "[1 1]"}),
     ("CScript", "4in2out", {"NumInputs": "[1 1 1 1]", "NumOutputs": "[1 1]"}),
 ]
+
+# Blocks with small or crowded port markers. The detail sheet shows only these, so that the
+# same page prints them about four times larger.
+DETAIL = {
+    ("ThreePhaseMeter", ""), ("ToFile", ""), ("SignalSwitch", ""), ("RelationalOperator", ""),
+    ("TriangleGenerator", ""), ("Scope", "4in"), ("CScript", "2in2out"), ("CScript", "4in2out"),
+}
 
 
 def _count(value):
@@ -158,6 +169,8 @@ def main(argv=None):
     ap.add_argument("--extra-models", type=Path, action="append", default=[],
                     help="more folders of .plecs files to take templates from")
     ap.add_argument("--out", type=Path, default=HERE / "build")
+    ap.add_argument("--detail", action="store_true",
+                    help="make the detail sheet: only the blocks with small or crowded port markers, printed larger")
     args = ap.parse_args(argv)
 
     files = sorted((args.plecs_dir / "demos").glob("*/*.plecs"))
@@ -172,18 +185,26 @@ def main(argv=None):
 
     sch = pf.Block("Schematic", [("Location", "[0, 26; 1600, 1000]"), ("ZoomFactor", "1")])
     index, skipped, n = [], [], 0
+    types = [t for t in TYPES if t[:2] in DETAIL] if args.detail else TYPES
+
+    def cell_position(row, col):
+        """The full sheet has one row per block type. The detail sheet fills its rows."""
+        if args.detail:
+            row, col = divmod(len(index), DETAIL_COLUMNS)
+            return (100 + col * DETAIL_PITCH, 100 + row * DETAIL_PITCH)
+        return (100 + col * PITCH_X, 100 + row * PITCH_Y)
+
     connections = []  # written after all components; PLECS rejects a Component after a Connection
-    for row, (kind, variant, params) in enumerate(TYPES):
+    for row, (kind, variant, params) in enumerate(types):
         if kind not in templates:
             skipped.append(kind)
             continue
-        y = 100 + row * PITCH_Y
         col = 0
         for direction in DIRECTIONS:
             for flipped in (False, True):
                 name = f"k{n:04d}"
                 n += 1
-                pos = (100 + col * PITCH_X, y)
+                pos = cell_position(row, col)
                 sch.items.append(instance(templates[kind], name, pos, direction, flipped, params))
                 index.append({"name": name, "type": kind, "variant": variant, "params": params,
                               "direction": direction, "flipped": flipped, "position": pos, "numbered": None})
@@ -199,10 +220,12 @@ def main(argv=None):
         for term, role in sorted(roles.items()):
             name = f"k{n:04d}"
             n += 1
-            pos = (100 + col * PITCH_X, y)
+            pos = cell_position(row, col)
             sch.items.append(instance(templates[kind], name, pos, "right", False, params))
             partner = f"p{n:04d}"
-            ppos = (pos[0] + PARTNER_OFFSET, pos[1] + PARTNER_OFFSET)
+            # with wide cells, a source fits at the top left, where its wire does not cross the block
+            side = -PARTNER_OFFSET if args.detail and role == "in" else PARTNER_OFFSET
+            ppos = (pos[0] + side, pos[1] + side)
             sch.items.append(instance(templates[partner_for[role]], partner, ppos, "right", False, {}))
             wire = "Wire" if role == "elec" else "Signal"
             src, st, dst, dt = (partner, 1, name, term) if role == "in" else (name, term, partner, 1)
@@ -231,16 +254,18 @@ def main(argv=None):
         fiducials.append({"corner": [fx, fy], "points": pts})
 
     sch.items.extend(connections)
-    model = pf.Block("Plecs", [("Name", '"plecs_geometry_calibration"'), ("Version", '"4.7"'),
+    stem = "detail" if args.detail else "calibration"
+    model = pf.Block("Plecs", [("Name", json.dumps(f"plecs_geometry_{stem}")), ("Version", '"4.7"'),
                                ("CircuitModel", '"ContStateSpace"'), ("StartTime", '"0.0"'),
                                ("TimeSpan", '"1e-3"'), ("Solver", '"auto"')])
     model.items.append(sch)
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "plecs_geometry_calibration.plecs").write_text(pf.dump(model), encoding="utf-8")
-    (args.out / "calibration_index.json").write_text(json.dumps({
-        "pitch": [PITCH_X, PITCH_Y], "fiducials": fiducials, "cells": index, "skipped_types": skipped}, indent=1), encoding="utf-8")
-    print(f"{len(index)} cells, {len(TYPES) - len(skipped)} block variants; skipped (no template): {skipped}")
-    print(args.out / "plecs_geometry_calibration.plecs")
+    model_path = args.out / f"plecs_geometry_{stem}.plecs"
+    model_path.write_text(pf.dump(model), encoding="utf-8")
+    (args.out / f"{stem}_index.json").write_text(json.dumps({
+        "detail": args.detail, "fiducials": fiducials, "cells": index, "skipped_types": skipped}, indent=1), encoding="utf-8")
+    print(f"{len(index)} cells, {len(types) - len(skipped)} block variants; skipped (no template): {skipped}")
+    print(model_path)
 
 
 if __name__ == "__main__":
