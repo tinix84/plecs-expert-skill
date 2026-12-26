@@ -13,7 +13,7 @@ WEIGHTS = {
     "lint_errors": 100,
     "connectivity": 100,
     "non_straight": 10,
-    "overlength_wires": 10,
+    "overlength_wires": 5,
     "missing_tags": 10,
     "unconnected_inputs": 5,
     "crossings": 5,
